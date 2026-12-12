@@ -13,7 +13,6 @@ Thumbs.db
 playwright-report/
 test-results/
 !**/.env.prod.example
-!**/.env.dokploy.example
 # Production : fichiers de mise à jour publiés et certificats TURN (jamais versionnés).
 infra/docker/updates/files/*
 !infra/docker/updates/files/README.txt
