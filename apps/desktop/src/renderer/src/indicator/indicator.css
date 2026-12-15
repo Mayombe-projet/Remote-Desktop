@@ -1,0 +1,63 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  background: #b4241c;
+  color: #fff;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.indicator {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+}
+
+.indicator__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.indicator__text {
+  margin: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#stop {
+  -webkit-app-region: no-drag;
+  font: inherit;
+  font-weight: 700;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: #b4241c;
+  cursor: pointer;
+}
+
+#stop:focus-visible {
+  outline: 2px solid #ffd54f;
+  outline-offset: 2px;
+}

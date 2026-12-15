@@ -1,0 +1,17 @@
+# Contexte de build des images de production : uniquement les sources nécessaires.
+**/node_modules
+**/dist
+**/out
+**/release
+**/coverage
+**/test-results
+**/playwright-report
+**/src/generated
+.env
+.env.*
+!.env.example
+.git
+.vscode
+docs
+apps/desktop
+**/*.log

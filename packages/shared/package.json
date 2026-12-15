@@ -1,0 +1,29 @@
+{
+  "name": "@bureau/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Contrats partagés (zod) : REST, Socket.IO, IPC Electron, DataChannel de contrôle",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "source": "./src/node/index.ts",
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

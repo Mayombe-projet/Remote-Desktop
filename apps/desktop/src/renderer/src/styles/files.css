@@ -1,0 +1,223 @@
+/* ── Fichiers, pièces jointes, transferts ─────────────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.files {
+  margin-top: 20px;
+  display: grid;
+  gap: 14px;
+  position: relative;
+}
+
+.files__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.files__toolbar .segmented {
+  width: 340px;
+}
+
+.files__empty {
+  padding: 24px 0;
+}
+
+.files__table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.files__table th,
+.files__table td {
+  padding: 9px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.files__table th {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.files__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.files__thumb,
+.files__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  flex: none;
+}
+
+.files__thumb {
+  object-fit: cover;
+}
+
+.files__icon {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.files__actions {
+  white-space: nowrap;
+}
+
+.files__actions .link + .link {
+  margin-left: 12px;
+}
+
+.files > .side-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  box-shadow: -6px 0 18px rgb(0 0 0 / 10%);
+}
+
+.link-box {
+  margin: 0 0 8px;
+  font-family: Consolas, monospace;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.inline-form select,
+.inline-form input[type='number'] {
+  font: inherit;
+  padding: 6px 9px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.inline-form input[type='number'] {
+  width: 110px;
+}
+
+/* Transferts */
+.transfers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.thread .transfers {
+  padding: 0 16px;
+}
+
+.transfer {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+.transfer--failed {
+  border-color: var(--danger);
+}
+
+.transfer__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transfer__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.transfer__bar progress {
+  flex: 1;
+  height: 8px;
+}
+
+/* Pièces jointes dans les messages */
+.attachment {
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.attachment__preview {
+  max-width: 280px;
+  max-height: 220px;
+  border-radius: 8px;
+  display: block;
+}
+
+.preview--loading {
+  display: block;
+  width: 160px;
+  height: 100px;
+  border-radius: 8px;
+  background: var(--border);
+}
+
+.files__thumb.preview--loading {
+  width: 36px;
+  height: 36px;
+}
+
+.attachment__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.attachment__name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+/* Les panneaux latéraux ne défilent jamais horizontalement : les lignes de contrôles passent à la ligne. */
+.side-panel {
+  overflow-x: hidden;
+}
+
+.side-panel .inline-form {
+  flex-wrap: wrap;
+}
+
+.side-panel .inline-form select,
+.side-panel .inline-form input {
+  min-width: 0;
+  flex: 1 1 120px;
+}

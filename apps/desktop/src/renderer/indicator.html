@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; object-src 'none'"
+    />
+    <title>Contrôle à distance en cours</title>
+    <link rel="stylesheet" href="./src/indicator/indicator.css" />
+  </head>
+  <body>
+    <main class="indicator" role="alert" aria-live="assertive">
+      <span class="indicator__dot" aria-hidden="true"></span>
+      <p class="indicator__text">
+        <strong id="who">Contrôle à distance en cours</strong>
+        <span id="scope"></span>
+      </p>
+      <button id="stop" type="button">Arrêter</button>
+    </main>
+    <script type="module" src="./src/indicator/main.ts"></script>
+  </body>
+</html>

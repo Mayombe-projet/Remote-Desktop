@@ -1,0 +1,468 @@
+import { z } from 'zod';
+import {
+  emailSchema,
+  passwordSchema,
+  publicUserSchema,
+  registerSchema,
+  sessionSummarySchema,
+} from '../auth/schemas.js';
+import {
+  addMembersSchema,
+  conversationDetailSchema,
+  conversationEventSchema,
+  conversationSummarySchema,
+  createConversationSchema,
+  editMessageSchema,
+  messageDeleteEventSchema,
+  messageNewEventSchema,
+  messagePageSchema,
+  messageSchema,
+  messageUpdateEventSchema,
+  reactionSchema,
+  receiptEventSchema,
+  sendMessageSchema,
+  setRoleSchema,
+  typingEventSchema,
+  updateConversationSchema,
+} from '../chat/schemas.js';
+import {
+  callEndedEventSchema,
+  callEventSchema,
+  callMediaEventSchema,
+  callParticipantEventSchema,
+  callSchema,
+  callSessionSchema,
+  mediaStateSchema,
+  startCallSchema,
+} from '../calls/schemas.js';
+import {
+  remoteAcceptedEventSchema,
+  remoteConnectionSchema,
+  remoteControllerReadyEventSchema,
+  remoteDeviceSchema,
+  remoteRejectedEventSchema,
+  remoteRequestEventSchema,
+  remoteSessionSchema,
+  remoteTerminatedEventSchema,
+} from '../remote/schemas.js';
+import {
+  createdLinkSchema,
+  createLinkSchema,
+  fileLinkSchema,
+  filePermissionSchema,
+  fileSchema,
+  fileTransferEventSchema,
+  renameFileSchema,
+} from '../files/schemas.js';
+import {
+  deviceChangedEventSchema,
+  deviceOfflineEventSchema,
+  deviceOnlineEventSchema,
+  deviceSummarySchema,
+  deviceUpdateSchema,
+  myProfileSchema,
+  updateProfileSchema,
+  userOfflineEventSchema,
+  userSearchSchema,
+  userSummarySchema,
+  userOnlineEventSchema,
+} from '../users/schemas.js';
+
+/** Résultat d'une opération exposée au renderer : jamais d'exception brute à travers l'IPC. */
+const ipcError = z.object({
+  code: z.string(),
+  message: z.string(),
+  details: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+});
+export type IpcError = z.infer<typeof ipcError>;
+
+function result<T extends z.ZodType>(data: T) {
+  return z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), data }),
+    z.object({ ok: z.literal(false), error: ipcError }),
+  ]);
+}
+
+/**
+ * Session exposée au renderer : l'utilisateur uniquement. Les jetons (access et refresh) restent dans
+ * le processus principal, qui effectue tous les appels réseau authentifiés.
+ */
+export const rendererSessionSchema = z.object({ user: publicUserSchema });
+export type RendererSession = z.infer<typeof rendererSessionSchema>;
+
+const uuid = z.uuid();
+
+/**
+ * État de la mise à jour automatique du Desktop (application installée uniquement).
+ * `disabled` : application non empaquetée, ou aucune adresse de mise à jour configurée.
+ */
+export const updateStateSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('disabled') }),
+  z.object({ status: z.literal('idle') }),
+  z.object({ status: z.literal('checking') }),
+  z.object({ status: z.literal('up-to-date'), checkedAt: z.string() }),
+  z.object({ status: z.literal('downloading'), version: z.string(), percent: z.number().min(0).max(100) }),
+  /** Téléchargée et vérifiée (empreinte SHA-512, et signature si l'application est signée). */
+  z.object({ status: z.literal('ready'), version: z.string() }),
+  z.object({ status: z.literal('error'), message: z.string() }),
+]);
+export type UpdateState = z.infer<typeof updateStateSchema>;
+
+/**
+ * Contrat IPC Electron (renderer -> main). Le preload n'expose que ces canaux ;
+ * le main valide chaque requête et chaque réponse avec ces schémas.
+ */
+export const ipcContract = {
+  'app:get-info': {
+    request: z.undefined(),
+    response: z.object({
+      version: z.string(),
+      platform: z.string(),
+      electron: z.string(),
+    }),
+  },
+  'app:update-state': { request: z.undefined(), response: updateStateSchema },
+  'app:update-check': { request: z.undefined(), response: updateStateSchema },
+  /** Redémarre pour installer une mise à jour prête ; refusé dans tout autre état. */
+  'app:update-install': { request: z.undefined(), response: z.object({ restarting: z.boolean() }) },
+  'theme:set': {
+    request: z.object({ mode: z.enum(['light', 'dark', 'system']) }),
+    response: z.object({ shouldUseDarkColors: z.boolean() }),
+  },
+  // ── Authentification ──
+  'auth:register': {
+    request: registerSchema,
+    response: result(z.object({ user: publicUserSchema })),
+  },
+  'auth:login': {
+    request: z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }),
+    response: result(rendererSessionSchema),
+  },
+  /** Restaure la session au démarrage à partir du refresh token chiffré (null si aucune). */
+  'auth:restore': {
+    request: z.undefined(),
+    response: result(rendererSessionSchema.nullable()),
+  },
+  'auth:logout': {
+    request: z.undefined(),
+    response: result(z.null()),
+  },
+  'auth:forgot-password': {
+    request: z.object({ email: emailSchema }),
+    response: result(z.object({ message: z.string() })),
+  },
+  'auth:reset-password': {
+    request: z.object({ token: z.string().trim().min(20).max(200), password: passwordSchema }),
+    response: result(z.null()),
+  },
+  'auth:resend-verification': {
+    request: z.undefined(),
+    response: result(z.null()),
+  },
+  // ── Profil ──
+  'users:get-me': {
+    request: z.undefined(),
+    response: result(myProfileSchema),
+  },
+  'users:update-me': {
+    request: updateProfileSchema,
+    response: result(myProfileSchema),
+  },
+  'users:search': {
+    request: userSearchSchema,
+    response: result(z.array(userSummarySchema)),
+  },
+  // ── Chat ──
+  'conversations:list': {
+    request: z.undefined(),
+    response: result(z.array(conversationSummarySchema)),
+  },
+  'conversations:get': {
+    request: z.object({ conversationId: uuid }),
+    response: result(conversationDetailSchema),
+  },
+  'conversations:create': {
+    request: createConversationSchema,
+    response: result(conversationDetailSchema),
+  },
+  'conversations:update': {
+    request: z.object({ conversationId: uuid, changes: updateConversationSchema }),
+    response: result(conversationDetailSchema),
+  },
+  'conversations:delete': {
+    request: z.object({ conversationId: uuid }),
+    response: result(z.null()),
+  },
+  'conversations:add-members': {
+    request: addMembersSchema.extend({ conversationId: uuid }),
+    response: result(conversationDetailSchema),
+  },
+  /** Retrait d'un membre, ou départ volontaire si `userId` est l'utilisateur courant. */
+  'conversations:remove-member': {
+    request: z.object({ conversationId: uuid, userId: uuid }),
+    response: result(z.null()),
+  },
+  'conversations:set-role': {
+    request: setRoleSchema.extend({ conversationId: uuid, userId: uuid }),
+    response: result(conversationDetailSchema),
+  },
+  'messages:list': {
+    request: z.object({
+      conversationId: uuid,
+      before: uuid.optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    }),
+    response: result(messagePageSchema),
+  },
+  'messages:send': {
+    request: sendMessageSchema.extend({ conversationId: uuid }),
+    response: result(messageSchema),
+  },
+  'messages:edit': {
+    request: editMessageSchema.extend({ messageId: uuid }),
+    response: result(messageSchema),
+  },
+  'messages:delete': {
+    request: z.object({ messageId: uuid }),
+    response: result(z.null()),
+  },
+  'messages:react': {
+    request: z.object({ messageId: uuid, emoji: reactionSchema, add: z.boolean() }),
+    response: result(messageSchema),
+  },
+  'messages:mark-read': {
+    request: z.object({ conversationId: uuid, messageId: uuid }),
+    response: result(z.null()),
+  },
+  /** Indicateur de saisie, transmis par la connexion temps réel du processus principal. */
+  'typing:set': {
+    request: z.object({ conversationId: uuid, typing: z.boolean() }),
+    response: z.object({ sent: z.boolean() }),
+  },
+  // ── Fichiers ──
+  'files:list': {
+    request: z.object({ scope: z.enum(['mine', 'shared']) }),
+    response: result(z.array(fileSchema)),
+  },
+  /**
+   * Ouvre la boîte de dialogue native, puis dépose le fichier choisi (progression via `file:transfer`).
+   * Le renderer ne transmet jamais de chemin : seul le fichier choisi par l'utilisateur peut partir.
+   * `data` vaut null si l'utilisateur annule.
+   */
+  'files:pick-and-upload': {
+    request: z.undefined(),
+    response: result(fileSchema.nullable()),
+  },
+  'files:cancel-transfer': {
+    request: z.object({ transferId: uuid }),
+    response: z.object({ canceled: z.boolean() }),
+  },
+  /** Ouvre « Enregistrer sous », puis télécharge. `data` vaut null si l'utilisateur annule. */
+  'files:download': {
+    request: z.object({ fileId: uuid }),
+    response: result(z.object({ transferId: uuid, fileName: z.string() }).nullable()),
+  },
+  /** Affiche dans l'explorateur un fichier téléchargé pendant cette session (par son identifiant de transfert). */
+  'files:reveal': {
+    request: z.object({ transferId: uuid }),
+    response: z.object({ shown: z.boolean() }),
+  },
+  /** Aperçu d'une image (types sûrs uniquement, taille bornée), renvoyé en base64. */
+  'files:preview': {
+    request: z.object({ fileId: uuid }),
+    response: result(z.object({ mimeType: z.string(), base64: z.string() })),
+  },
+  'files:rename': {
+    request: renameFileSchema.extend({ fileId: uuid }),
+    response: result(fileSchema),
+  },
+  'files:delete': {
+    request: z.object({ fileId: uuid }),
+    response: result(z.null()),
+  },
+  'files:permissions': {
+    request: z.object({ fileId: uuid }),
+    response: result(z.array(filePermissionSchema)),
+  },
+  'files:share': {
+    request: z.object({ fileId: uuid, userId: uuid.optional(), conversationId: uuid.optional() }),
+    response: result(filePermissionSchema),
+  },
+  'files:unshare': {
+    request: z.object({ fileId: uuid, permissionId: uuid }),
+    response: result(z.null()),
+  },
+  'files:links': {
+    request: z.object({ fileId: uuid }),
+    response: result(z.array(fileLinkSchema)),
+  },
+  'files:create-link': {
+    request: createLinkSchema.extend({ fileId: uuid }),
+    response: result(createdLinkSchema),
+  },
+  'files:revoke-link': {
+    request: z.object({ fileId: uuid, linkId: uuid }),
+    response: result(z.null()),
+  },
+  /** Copie de texte dans le presse-papiers (le renderer n'a pas la permission d'écrire). */
+  'clipboard:write-text': {
+    request: z.object({ text: z.string().min(1).max(2048) }),
+    response: z.object({ copied: z.boolean() }),
+  },
+  // ── Appels ──
+  /** `iceTransportPolicy: 'relay'` force le passage par TURN (diagnostic, réseaux restrictifs). */
+  'calls:start': {
+    request: startCallSchema,
+    response: result(callSessionSchema.extend({ iceTransportPolicy: z.enum(['all', 'relay']) })),
+  },
+  'calls:join': {
+    request: z.object({ callId: uuid }),
+    response: result(callSessionSchema.extend({ iceTransportPolicy: z.enum(['all', 'relay']) })),
+  },
+  'calls:reject': { request: z.object({ callId: uuid }), response: result(z.null()) },
+  'calls:leave': { request: z.object({ callId: uuid }), response: result(z.null()) },
+  'calls:end': { request: z.object({ callId: uuid }), response: result(z.null()) },
+  'calls:get': { request: z.object({ callId: uuid }), response: result(callSchema) },
+  'calls:history': { request: z.undefined(), response: result(z.array(callSchema)) },
+  'calls:media-state': {
+    request: z.object({ callId: uuid, media: mediaStateSchema }),
+    response: z.object({ sent: z.boolean() }),
+  },
+  /** Sources de partage d'écran (écrans et fenêtres) avec miniatures. */
+  'screen:list-sources': {
+    request: z.undefined(),
+    response: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        kind: z.enum(['screen', 'window']),
+        thumbnail: z.string(),
+      }),
+    ),
+  },
+  /** Choix de l'utilisateur dans le sélecteur ; valable une fois, 15 secondes. */
+  'screen:select-source': {
+    request: z.object({ sourceId: z.string().min(1).max(200) }),
+    response: z.object({ selected: z.boolean() }),
+  },
+  // ── Bureau à distance : contrôleur ──
+  'remote:devices': { request: z.undefined(), response: result(z.array(remoteDeviceSchema)) },
+  'remote:history': { request: z.undefined(), response: result(z.array(remoteSessionSchema)) },
+  'remote:request': { request: z.object({ deviceId: uuid }), response: result(remoteSessionSchema) },
+  'remote:join': {
+    request: z.object({ sessionId: uuid }),
+    response: result(remoteConnectionSchema.extend({ iceTransportPolicy: z.enum(['all', 'relay']) })),
+  },
+  'remote:terminate': { request: z.object({ sessionId: uuid }), response: result(z.null()) },
+  /** État courant d'une session (revérification après une reconnexion). */
+  'remote:get': { request: z.object({ sessionId: uuid }), response: result(remoteSessionSchema) },
+  // ── Bureau à distance : ordinateur contrôlé ──
+  /**
+   * Message reçu du contrôleur sur le DataChannel, transmis au processus principal qui le valide
+   * (session, portée, durée, séquence, débit) avant toute exécution.
+   */
+  'remote:host-input': {
+    request: z.object({ sessionId: uuid, message: z.string().max(512) }),
+    response: z.object({ accepted: z.boolean(), reason: z.string().optional() }),
+  },
+  /** Arrêt immédiat demandé depuis la fenêtre principale de l'ordinateur contrôlé. */
+  'remote:host-stop': { request: z.undefined(), response: result(z.null()) },
+  // ── Appareils et sessions ──
+  'devices:list': {
+    request: z.undefined(),
+    response: result(z.array(deviceSummarySchema)),
+  },
+  'devices:update': {
+    request: z.object({ deviceId: uuid, changes: deviceUpdateSchema }),
+    response: result(deviceSummarySchema),
+  },
+  'devices:revoke': {
+    request: z.object({ deviceId: uuid }),
+    response: result(z.null()),
+  },
+  'sessions:list': {
+    request: z.undefined(),
+    response: result(z.array(sessionSummarySchema)),
+  },
+  'sessions:revoke': {
+    request: z.object({ sessionId: uuid }),
+    response: result(z.null()),
+  },
+  'sessions:revoke-all': {
+    request: z.undefined(),
+    response: result(z.null()),
+  },
+  // ── Temps réel ──
+  'realtime:get-status': {
+    request: z.undefined(),
+    response: z.object({ connected: z.boolean() }),
+  },
+} as const;
+
+export type IpcChannel = keyof typeof ipcContract;
+export type IpcRequest<C extends IpcChannel> = z.input<(typeof ipcContract)[C]['request']>;
+export type IpcResponse<C extends IpcChannel> = z.output<(typeof ipcContract)[C]['response']>;
+
+export function isIpcChannel(value: unknown): value is IpcChannel {
+  return typeof value === 'string' && Object.hasOwn(ipcContract, value);
+}
+
+/**
+ * Événements poussés par le main vers le renderer (sens unique). Seuls ces types sont relayés,
+ * après validation de leur contenu.
+ */
+export const rendererEventContract = {
+  'realtime:status': z.object({ connected: z.boolean() }),
+  'app:update': updateStateSchema,
+  /** La session a expiré ou a été révoquée (depuis un autre appareil, par exemple). */
+  'auth:expired': z.object({ message: z.string() }),
+  'user:online': userOnlineEventSchema,
+  'user:offline': userOfflineEventSchema,
+  'device:online': deviceOnlineEventSchema,
+  'device:offline': deviceOfflineEventSchema,
+  'device:changed': deviceChangedEventSchema,
+  'message:new': messageNewEventSchema,
+  'message:update': messageUpdateEventSchema,
+  'message:delete': messageDeleteEventSchema,
+  'message:read': receiptEventSchema,
+  'message:delivered': receiptEventSchema,
+  'typing:start': typingEventSchema,
+  'typing:stop': typingEventSchema,
+  'conversation:join': conversationEventSchema,
+  'conversation:leave': conversationEventSchema,
+  'conversation:updated': conversationEventSchema,
+  'file:transfer': fileTransferEventSchema,
+  'call:incoming': callEventSchema,
+  'call:accepted': callEventSchema,
+  'call:rejected': callEventSchema,
+  'call:ended': callEndedEventSchema,
+  'call:participant-joined': callParticipantEventSchema,
+  'call:participant-left': callParticipantEventSchema,
+  'call:media-state': callMediaEventSchema,
+  'remote:request': remoteRequestEventSchema,
+  'remote:accepted': remoteAcceptedEventSchema,
+  'remote:rejected': remoteRejectedEventSchema,
+  'remote:terminated': remoteTerminatedEventSchema,
+  'remote:controller-ready': remoteControllerReadyEventSchema,
+  /** Ordinateur contrôlé : le propriétaire a consenti, démarrer la diffusion de l'écran. */
+  'remote:host-start': z.object({
+    connection: remoteConnectionSchema,
+    iceTransportPolicy: z.enum(['all', 'relay']),
+  }),
+} as const;
+
+export type RendererEventType = keyof typeof rendererEventContract;
+export type RendererEvent = {
+  [K in RendererEventType]: { type: K; payload: z.output<(typeof rendererEventContract)[K]> };
+}[RendererEventType];
+
+export function isRendererEventType(value: unknown): value is RendererEventType {
+  return typeof value === 'string' && Object.hasOwn(rendererEventContract, value);
+}
+
+/** Valide un événement avant de le relayer ; `null` s'il est inconnu ou mal formé. */
+export function parseRendererEvent(type: unknown, payload: unknown): RendererEvent | null {
+  if (!isRendererEventType(type)) return null;
+  const parsed = rendererEventContract[type].safeParse(payload);
+  return parsed.success ? ({ type, payload: parsed.data } as RendererEvent) : null;
+}

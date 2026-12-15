@@ -1,0 +1,23 @@
+node_modules/
+dist/
+out/
+release/
+coverage/
+**/src/generated/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+playwright-report/
+test-results/
+!**/.env.prod.example
+!**/.env.dokploy.example
+# Production : fichiers de mise à jour publiés et certificats TURN (jamais versionnés).
+infra/docker/updates/files/*
+!infra/docker/updates/files/README.txt
+infra/docker/coturn/certs/*
+!infra/docker/coturn/certs/README.txt
+# Livrables locaux (contiennent des identifiants) : jamais versionnés.
+livrables/

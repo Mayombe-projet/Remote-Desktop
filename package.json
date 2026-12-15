@@ -1,0 +1,59 @@
+{
+  "name": "bureau-a-distance",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Bureau à Distance — collaboration, communication temps réel et contrôle de bureau à distance",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "npm run build -w @bureau/shared && npm run build -w @bureau/api -w @bureau/peer-server -w @bureau/desktop",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "dev:api": "npm run dev -w @bureau/api",
+    "dev:peer": "npm run dev -w @bureau/peer-server",
+    "dev:desktop": "npm run dev -w @bureau/desktop",
+    "infra:up": "docker compose -f infra/docker/compose.dev.yml --env-file .env up -d",
+    "infra:down": "docker compose -f infra/docker/compose.dev.yml --env-file .env down",
+    "db:generate": "npm run db:generate -w @bureau/api",
+    "db:migrate": "npm run db:migrate -w @bureau/api",
+    "infra:ps": "docker compose -f infra/docker/compose.dev.yml --env-file .env ps",
+    "infra:logs": "docker compose -f infra/docker/compose.dev.yml --env-file .env logs -f",
+    "test:e2e": "npm run build -w @bureau/shared && npm run build -w @bureau/desktop && npm run test:e2e -w @bureau/desktop",
+    "demo:seed": "node scripts/seed-demo.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "argon2@0.45.2": true
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "engine.io-client": {
+      "ws": "8.23.1"
+    },
+    "minimatch@>=7.0.0 <11.0.8": "11.0.10",
+    "tar@<8.0.2": "8.1.0"
+  }
+}
