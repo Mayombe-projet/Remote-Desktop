@@ -1663,3 +1663,51 @@ h3 {
   gap: 4px;
   min-width: 0;
 }
+
+/* ── Mot de passe : bouton œil intégré au champ ──────────────────────── */
+.text-field__secret {
+  position: relative;
+  display: grid;
+}
+
+.text-field__secret input {
+  padding-right: 44px;
+}
+
+.text-field__reveal {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.text-field__reveal:hover {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.text-field__reveal:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.text-field__reveal[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* Masque l'œil natif d'Edge/Chromium pour ne pas en afficher deux. */
+.text-field__secret input::-ms-reveal {
+  display: none;
+}
