@@ -78,13 +78,26 @@ en général un DNS qui ne pointe pas encore vers le serveur.
 
 ## 5. Construire le Desktop pour ce serveur
 
-Les adresses sont figées dans l'application à la compilation. Sur le poste Windows de build :
+Les adresses sont figées dans l'application à la compilation. Sur le poste Windows de build, depuis la
+racine du projet.
 
-```powershell
-$env:MAIN_VITE_API_URL = "https://api.bureau.example.com/api/v1"
-$env:MAIN_VITE_UPDATE_URL = "https://updates.bureau.example.com/"
+Invite de commandes (cmd) :
+
+```bat
+set MAIN_VITE_API_URL=https://api-bureau.kotapona.app/api/v1
+set MAIN_VITE_UPDATE_URL=https://updates-bureau.kotapona.app/
 npm run release:win -w @bureau/desktop
 ```
+
+PowerShell :
+
+```powershell
+$env:MAIN_VITE_API_URL = "https://api-bureau.kotapona.app/api/v1"
+$env:MAIN_VITE_UPDATE_URL = "https://updates-bureau.kotapona.app/"
+npm run release:win -w @bureau/desktop
+```
+
+Les variables ne valent que pour la fenêtre ouverte : les redéfinir avant chaque compilation.
 
 Publier une version : copier l'installateur, le `.blockmap` puis **en dernier** `latest.yml` dans
 `/etc/dokploy/compose/<APP_NAME>/files/updates/` sur le serveur. La signature de code est fortement
