@@ -399,11 +399,20 @@ function hardenSession(): void {
     }
     desktopCapturer.getSources({ types: ['screen', 'window'] }).then(
       (sources) => {
-        const source = sources.find((s) => s.id === sourceId);
-        if (!source)
+        // Plusieurs écrans : l'identifiant d'une source peut changer entre deux énumérations
+        // (écran branché, débranché, réordonné) ; on se rabat alors sur l'écran principal.
+        const primaryId = String(screen.getPrimaryDisplay().id);
+        const source =
+          sources.find((s) => s.id === sourceId) ??
+          (sourceId.startsWith('screen:') ? sources.find((s) => s.display_id === primaryId) : undefined);
+        if (!source) {
           diagnostic(
-            `capture refusée : source ${sourceId} introuvable parmi ${sources.map((s) => s.id).join(', ')}`,
+            `capture refusée : source ${sourceId} introuvable parmi ${sources
+              .filter((s) => s.id.startsWith('screen:'))
+              .map((s) => `${s.id}[${s.display_id || '?'}]`)
+              .join(', ')}`,
           );
+        } else if (source.id !== sourceId) diagnostic(`capture : ${sourceId} remplacée par ${source.id}`);
         callback(source ? { video: source } : {});
       },
       (err: unknown) => {
