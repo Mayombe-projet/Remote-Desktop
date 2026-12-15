@@ -7,6 +7,7 @@ partage d'écran et contrôle de bureau à distance **avec consentement explicit
 > de bout en bout ; la pile de production a été essayée en local. Reste le déploiement sur un serveur réel et la
 > signature de l'application Windows (voir [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
+
 ## Ce qui fonctionne aujourd'hui
 
 - **Authentification complète** : inscription, connexion (e-mail ou nom d'utilisateur), vérification de
