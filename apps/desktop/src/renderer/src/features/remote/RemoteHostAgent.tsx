@@ -71,8 +71,10 @@ export function RemoteHostAgent() {
     try {
       // La source (écran principal) a été choisie par le processus principal ; usage unique.
       media = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
-    } catch {
-      setNotice('La diffusion de l’écran n’a pas pu démarrer : la session est arrêtée.');
+    } catch (err) {
+      // La cause précise (refus, écran introuvable…) aide à diagnostiquer depuis le poste de l'utilisateur.
+      const detail = err instanceof Error ? `${err.name} : ${err.message}` : String(err);
+      setNotice(`La diffusion de l’écran n’a pas pu démarrer (${detail}) : la session est arrêtée.`);
       await stop();
       return;
     }

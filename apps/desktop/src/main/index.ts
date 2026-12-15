@@ -1,4 +1,5 @@
 import { hostname, release } from 'node:os';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RendererEvent } from '@bureau/shared';
@@ -264,6 +265,11 @@ async function prepareCapture(): Promise<PhysicalRect> {
     thumbnailSize: { width: 0, height: 0 },
   });
   const source = sources.find((s) => s.display_id === String(primary.id)) ?? sources[0];
+  diagnostic(
+    `contrôle à distance : écran principal ${primary.id} (${primary.bounds.width}×${primary.bounds.height}, ` +
+      `échelle ${primary.scaleFactor}) ; sources : ${sources.map((s) => `${s.id}[${s.display_id || '?'}]`).join(', ')} ; ` +
+      `retenue : ${source?.id ?? 'aucune'}`,
+  );
   if (!source) throw new Error('Aucun écran à diffuser');
   screenChoice.select(source.id);
   // macOS : le pilote travaille en points (= DIP). Windows/Linux : pixels physiques.
@@ -383,18 +389,48 @@ function hardenSession(): void {
   // Partage d'écran : seule la source choisie par l'utilisateur dans le sélecteur est fournie.
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     const sourceId = screenChoice.consume();
-    if (!sourceId || !isTrustedSender(request.frame?.url ?? '')) {
+    const frameUrl = request.frame?.url ?? '';
+    if (!sourceId || !isTrustedSender(frameUrl)) {
+      diagnostic(
+        `capture refusée : ${!sourceId ? 'aucune source présélectionnée (ou délai de 15 s dépassé)' : `page non reconnue (${frameUrl})`}`,
+      );
       callback({});
       return;
     }
-    void desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
-      const source = sources.find((s) => s.id === sourceId);
-      callback(source ? { video: source } : {});
-    });
+    desktopCapturer.getSources({ types: ['screen', 'window'] }).then(
+      (sources) => {
+        const source = sources.find((s) => s.id === sourceId);
+        if (!source)
+          diagnostic(
+            `capture refusée : source ${sourceId} introuvable parmi ${sources.map((s) => s.id).join(', ')}`,
+          );
+        callback(source ? { video: source } : {});
+      },
+      (err: unknown) => {
+        diagnostic(`capture refusée : énumération des écrans impossible (${String(err)})`);
+        callback({});
+      },
+    );
   });
 }
 
 /** Origine de la fenêtre (les vérifications de permission ne fournissent que l'origine). */
+/**
+ * Journal de diagnostic (%APPDATA%/<application>/logs/diagnostic.log) : l'application installée n'a
+ * pas de console, ce fichier permet de comprendre un échec rapporté par un utilisateur.
+ */
+function diagnostic(message: string): void {
+  const line = `${new Date().toISOString()} ${message}\n`;
+  console.warn(message);
+  try {
+    const dir = app.getPath('logs');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, 'diagnostic.log'), line);
+  } catch {
+    // Journal facultatif : ne jamais faire échouer l'application pour lui.
+  }
+}
+
 function isTrustedOrigin(origin: string): boolean {
   if (!app.isPackaged && devServerUrl) return origin === new URL(devServerUrl).origin;
   return origin === 'file://' || origin === 'file:///';

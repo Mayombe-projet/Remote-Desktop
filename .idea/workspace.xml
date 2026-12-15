@@ -4,10 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="8ca837fa-739f-4752-b28a-167aeb279735" name="Changes" comment="commit avec après le rebase">
+    <list default="true" id="8ca837fa-739f-4752-b28a-167aeb279735" name="Changes" comment="version amélioré: 15-12-2026">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/DOKPLOY.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/DOKPLOY.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/infra/docker/compose.prod.yml" beforeDir="false" afterPath="$PROJECT_DIR$/infra/docker/compose.prod.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/remote/RemoteHostAgent.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/remote/RemoteHostAgent.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/global.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/global.css" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -36,23 +37,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.018993890305039" />
-      <entry key="MS500" value="2.1710337898193814" />
-      <entry key="S2" value="5.969582770951463" />
-      <entry key="S5" value="8.441847357806253" />
-      <entry key="S10" value="9.603949990600357" />
-      <entry key="S30" value="10.505610002062424" />
-      <entry key="S60" value="10.748965392193638" />
-      <entry key="M2" value="10.873510000970137" />
-      <entry key="M5" value="10.985232189749857" />
-      <entry key="M10" value="11.896494822725007" />
-      <entry key="M15" value="13.798166741433384" />
-      <entry key="M30" value="19.771131615388622" />
-      <entry key="H1" value="26.630211472049105" />
-      <entry key="H2" value="31.905780081495568" />
-      <entry key="H4" value="35.1900971721117" />
-      <entry key="D1" value="38.32504456558153" />
-      <entry key="W1" value="38.90255010618135" />
+      <entry key="MS100" value="1.0000338618075262" />
+      <entry key="MS500" value="1.1411065939464802" />
+      <entry key="S2" value="2.07030230340488" />
+      <entry key="S5" value="4.18325267922075" />
+      <entry key="S10" value="7.878387367891176" />
+      <entry key="S30" value="14.236772451769697" />
+      <entry key="S60" value="16.81950174808064" />
+      <entry key="M2" value="18.32673285873922" />
+      <entry key="M5" value="19.34421901077752" />
+      <entry key="M10" value="20.554501521120063" />
+      <entry key="M15" value="22.543736342132615" />
+      <entry key="M30" value="28.603001280121152" />
+      <entry key="H1" value="35.52271255088245" />
+      <entry key="H2" value="40.84301965679231" />
+      <entry key="H4" value="44.15591167525355" />
+      <entry key="D1" value="47.31890063848882" />
+      <entry key="W1" value="47.901660655119294" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -74,23 +75,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.962348252852882" />
-      <entry key="MS500" value="2.111675683755436" />
-      <entry key="S2" value="5.934244289117223" />
-      <entry key="S5" value="8.424142714983516" />
-      <entry key="S10" value="9.594343366030786" />
-      <entry key="S30" value="10.502221017825969" />
-      <entry key="S60" value="10.747246219231483" />
-      <entry key="M2" value="10.872644138321167" />
-      <entry key="M5" value="10.984882348213109" />
-      <entry key="M10" value="11.896287777228988" />
-      <entry key="M15" value="13.797978203133638" />
-      <entry key="M30" value="19.770952410417724" />
-      <entry key="H1" value="26.630071107734107" />
-      <entry key="H2" value="31.905690005328015" />
-      <entry key="H4" value="35.1900458847011" />
-      <entry key="D1" value="38.32503501801015" />
-      <entry key="W1" value="38.90254871586005" />
+      <entry key="MS100" value="0.9526707063910911" />
+      <entry key="MS500" value="1.1304561367245145" />
+      <entry key="S2" value="2.0657611746077715" />
+      <entry key="S5" value="4.178565808511286" />
+      <entry key="S10" value="7.873097160828267" />
+      <entry key="S30" value="14.233271494352842" />
+      <entry key="S60" value="16.817396816294654" />
+      <entry key="M2" value="18.32557693592238" />
+      <entry key="M5" value="19.343727759201073" />
+      <entry key="M10" value="20.554219960611917" />
+      <entry key="M15" value="22.54349766259268" />
+      <entry key="M30" value="28.6027968329854" />
+      <entry key="H1" value="35.522559406331446" />
+      <entry key="H2" value="40.84292309815487" />
+      <entry key="H4" value="44.155857111890384" />
+      <entry key="D1" value="47.31889053876504" />
+      <entry key="W1" value="47.90165918574785" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -171,7 +172,39 @@
       <option name="project" value="LOCAL" />
       <updated>1797332406618</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="commit avec après le rebase">
+      <option name="closed" value="true" />
+      <created>1797335391118</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1797335391118</updated>
+    </task>
+    <task id="LOCAL-00006" summary="version amélioré: 15-12-2026">
+      <option name="closed" value="true" />
+      <created>1797341044007</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1797341044007</updated>
+    </task>
+    <task id="LOCAL-00007" summary="version amélioré: 15-12-2026">
+      <option name="closed" value="true" />
+      <created>1797342345890</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1797342345890</updated>
+    </task>
+    <task id="LOCAL-00008" summary="version amélioré: 15-12-2026">
+      <option name="closed" value="true" />
+      <created>1797343252202</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1797343252202</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -190,6 +223,7 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="commit avec après le rebase" />
-    <option name="LAST_COMMIT_MESSAGE" value="commit avec après le rebase" />
+    <MESSAGE value="version amélioré: 15-12-2026" />
+    <option name="LAST_COMMIT_MESSAGE" value="version amélioré: 15-12-2026" />
   </component>
 </project>

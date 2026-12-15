@@ -1582,6 +1582,8 @@ h3 {
   margin: 0;
   opacity: 0;
   cursor: inherit;
+  /* Au-dessus de la piste dessinée : c'est la vraie case qui reçoit le clic. */
+  z-index: 1;
 }
 
 .toggle__track {
