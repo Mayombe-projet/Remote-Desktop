@@ -1,3 +1,5 @@
+import type { IconName } from '../components/Icon';
+
 export type SectionId = 'conversations' | 'calls' | 'files' | 'devices' | 'remote' | 'profile' | 'settings';
 
 export interface Section {
@@ -8,11 +10,13 @@ export interface Section {
   /** Phase du plan de développement qui livrera ce module. */
   phase: string;
   description: string;
+  icon: IconName;
 }
 
 export const sections: readonly Section[] = [
   {
     id: 'conversations',
+    icon: 'chat',
     label: 'Conversations',
     shortcut: '1',
     phase: '4.3',
@@ -20,6 +24,7 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'calls',
+    icon: 'phone',
     label: 'Appels',
     shortcut: '2',
     phase: '4.5',
@@ -27,6 +32,7 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'files',
+    icon: 'folder',
     label: 'Fichiers',
     shortcut: '3',
     phase: '4.4',
@@ -34,6 +40,7 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'devices',
+    icon: 'devices',
     label: 'Appareils',
     shortcut: '4',
     phase: '4.2',
@@ -41,6 +48,7 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'remote',
+    icon: 'remote',
     label: 'Bureau distant',
     shortcut: '5',
     phase: '4.6',
@@ -48,6 +56,7 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'profile',
+    icon: 'user',
     label: 'Profil',
     shortcut: '6',
     phase: '4.2',
@@ -55,6 +64,7 @@ export const sections: readonly Section[] = [
   },
   {
     id: 'settings',
+    icon: 'settings',
     label: 'Paramètres',
     shortcut: '7',
     phase: '—',

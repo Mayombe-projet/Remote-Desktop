@@ -1,5 +1,5 @@
 import type { IpcError, PublicUser } from '@bureau/shared';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 type AuthState =
   | { status: 'restoring' }
@@ -14,12 +14,18 @@ interface AuthApi {
   setUser(user: PublicUser): void;
   /** Message à afficher sur l'écran de connexion (ex. après une inscription). */
   setNotice(notice: string): void;
+  /** Vrai juste après la confirmation de l'e-mail en temps réel (le temps de l'afficher). */
+  emailJustVerified: boolean;
+  acknowledgeEmailVerified(): void;
 }
 
 const AuthContext = createContext<AuthApi | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'restoring' });
+  const [emailJustVerified, setEmailJustVerified] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   useEffect(() => {
     let cancelled = false;
@@ -35,6 +41,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Session révoquée ailleurs (autre appareil, réinitialisation du mot de passe…) ou expirée.
     const unsubscribe = window.bureau.events.subscribe((event) => {
       if (event.type === 'auth:expired') setState({ status: 'anonymous', notice: event.payload.message });
+      // Lien de vérification ouvert (navigateur, autre appareil) : l'interface se met à jour aussitôt.
+      else if (event.type === 'user:email-verified') {
+        const current = stateRef.current;
+        if (current.status !== 'authenticated' || current.user.id !== event.payload.userId) return;
+        if (current.user.emailVerified) return;
+        setState({ status: 'authenticated', user: { ...current.user, emailVerified: true } });
+        setEmailJustVerified(true);
+      }
+      // Reconnexion : rattrape une confirmation survenue pendant la coupure.
+      else if (event.type === 'realtime:status' && event.payload.connected) {
+        const current = stateRef.current;
+        if (current.status !== 'authenticated' || current.user.emailVerified) return;
+        void window.bureau.users.getMe().then((r) => {
+          const latest = stateRef.current;
+          if (!r.ok || !r.data.emailVerified || latest.status !== 'authenticated') return;
+          if (latest.user.emailVerified) return;
+          setState({ status: 'authenticated', user: { ...latest.user, emailVerified: true } });
+          setEmailJustVerified(true);
+        });
+      }
     });
     return () => {
       cancelled = true;
@@ -61,8 +87,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setNotice(notice) {
         setState({ status: 'anonymous', notice });
       },
+      emailJustVerified,
+      acknowledgeEmailVerified() {
+        setEmailJustVerified(false);
+      },
     }),
-    [state],
+    [state, emailJustVerified],
   );
 
   return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>;

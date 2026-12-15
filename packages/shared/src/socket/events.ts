@@ -22,6 +22,8 @@ export const SocketEvent = {
   // Présence
   UserOnline: 'user:online',
   UserOffline: 'user:offline',
+  /** Compte : adresse e-mail confirmée (diffusé aux sessions de l'utilisateur concerné). */
+  UserEmailVerified: 'user:email-verified',
   // Appareils (diffusés uniquement aux sessions de leur propriétaire)
   DeviceOnline: 'device:online',
   DeviceOffline: 'device:offline',

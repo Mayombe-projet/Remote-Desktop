@@ -121,6 +121,11 @@ export class AuthManager {
     if (this.state) this.state = { ...this.state, user };
   }
 
+  /** Adresse e-mail confirmée (événement temps réel) : le cache suit, pour la restauration de session. */
+  markEmailVerified(userId: string): void {
+    if (this.state?.user.id === userId) this.updateUser({ ...this.state.user, emailVerified: true });
+  }
+
   async logout(): Promise<IpcResponse<'auth:logout'>> {
     const token = this.state?.accessToken;
     this.clear();

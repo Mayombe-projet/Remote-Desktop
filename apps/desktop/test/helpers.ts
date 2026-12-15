@@ -8,6 +8,7 @@ export const USER = {
   email: 'alice@example.com',
   username: 'alice',
   fullName: 'Alice',
+  avatarId: null,
   emailVerified: false,
   createdAt: '2026-12-02T00:00:00.000Z',
 };

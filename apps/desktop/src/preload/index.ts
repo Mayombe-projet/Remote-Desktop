@@ -27,6 +27,9 @@ const bridge: BureauBridge = {
     getMe: () => invoke('users:get-me'),
     search: (q) => invoke('users:search', { q }),
     updateMe: (changes) => invoke('users:update-me', changes),
+    setAvatar: (upload) => invoke('users:set-avatar', upload),
+    removeAvatar: () => invoke('users:remove-avatar'),
+    getAvatar: (userId, avatarId) => invoke('users:get-avatar', { userId, avatarId }),
   },
   conversations: {
     list: () => invoke('conversations:list'),

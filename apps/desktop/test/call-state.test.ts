@@ -9,7 +9,7 @@ import {
   stillInCall,
 } from '../src/renderer/src/features/calls/call-state';
 
-const user = (id: string) => ({ id, username: id, fullName: id.toUpperCase() });
+const user = (id: string) => ({ id, username: id, fullName: id.toUpperCase(), avatarId: null });
 const participant = (id: string, status: Call['participants'][number]['status'], peerId: string | null) => ({
   user: user(id),
   status,

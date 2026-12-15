@@ -2,6 +2,7 @@ import type { ConversationDetail, MemberRole } from '@bureau/shared';
 import { type FormEvent, useState } from 'react';
 import { TextField } from '../../components/TextField';
 import { UserPicker } from './UserPicker';
+import { Avatar } from '../../components/Avatar';
 
 const ROLE_LABEL: Record<MemberRole, string> = {
   OWNER: 'Propriétaire',
@@ -81,7 +82,8 @@ export function GroupPanel({ conversation, myId, onChanged, onGone, onClose }: P
           const canRemove = !self && RANK[conversation.myRole] > RANK[m.role];
           return (
             <li key={m.user.id} className="member-list__item">
-              <span>
+              <Avatar user={m.user} size={32} />
+              <span className="member-list__who">
                 <strong>{m.user.fullName}</strong> {self && <span className="muted">(vous)</span>}
                 <br />
                 <span className="muted">{ROLE_LABEL[m.role]}</span>

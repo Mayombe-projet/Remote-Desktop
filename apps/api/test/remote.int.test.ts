@@ -74,7 +74,7 @@ describe('Scénario 7 — demande, consentement, connexion, arrêt', () => {
     expect(devices.body.devices).toEqual([
       {
         device: { id: alice.deviceId, name: 'PC Alice', platform: 'win32' },
-        owner: { id: alice.userId, username: 'alice', fullName: 'alice Test' },
+        owner: { id: alice.userId, username: 'alice', fullName: 'alice Test', avatarId: null },
         mine: false,
         online: true,
       },

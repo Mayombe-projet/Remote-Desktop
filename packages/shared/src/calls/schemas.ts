@@ -29,7 +29,7 @@ export const mediaStateSchema = z.object({
 export type MediaState = z.infer<typeof mediaStateSchema>;
 
 export const callParticipantSchema = z.object({
-  user: z.object({ id: uuid, username: z.string(), fullName: z.string() }),
+  user: z.object({ id: uuid, username: z.string(), fullName: z.string(), avatarId: uuid.nullable() }),
   status: participantStatusSchema,
   /** Identifiant PeerJS signé (participants ayant rejoint uniquement). */
   peerId: z.string().nullable(),
@@ -46,7 +46,7 @@ export const callSchema = z.object({
   type: callTypeSchema,
   status: callStatusSchema,
   topology: z.enum(['MESH', 'SFU']),
-  initiator: z.object({ id: uuid, username: z.string(), fullName: z.string() }),
+  initiator: z.object({ id: uuid, username: z.string(), fullName: z.string(), avatarId: uuid.nullable() }),
   participants: z.array(callParticipantSchema),
   createdAt: z.string(),
   startedAt: z.string().nullable(),

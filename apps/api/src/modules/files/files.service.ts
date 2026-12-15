@@ -199,7 +199,8 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
   async list(userId: string, scope: 'mine' | 'shared'): Promise<FileInfo[]> {
     const where =
       scope === 'mine'
-        ? { ownerId: userId, status: 'READY' as const, deletedAt: null }
+        ? // Les photos de profil sont des fichiers du compte, mais pas des documents de l'utilisateur.
+          { ownerId: userId, status: 'READY' as const, deletedAt: null, avatarOf: null }
         : { AND: [readableBy(userId), { ownerId: { not: userId } }] };
     const files = await this.prisma.file.findMany({
       where,

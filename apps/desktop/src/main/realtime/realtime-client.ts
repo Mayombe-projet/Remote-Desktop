@@ -5,6 +5,7 @@ import { io, type Socket } from 'socket.io-client';
 const FORWARDED = [
   SocketEvent.UserOnline,
   SocketEvent.UserOffline,
+  SocketEvent.UserEmailVerified,
   SocketEvent.DeviceOnline,
   SocketEvent.DeviceOffline,
   SocketEvent.DeviceChanged,

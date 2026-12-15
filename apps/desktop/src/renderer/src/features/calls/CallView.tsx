@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useCalls } from './CallContext';
 import { ScreenPicker } from './ScreenPicker';
+import { Avatar } from '../../components/Avatar';
 
 function Video({
   stream,
@@ -34,6 +35,7 @@ export function CallView() {
   const { active, hangUp, toggleAudio, toggleVideo, shareScreen, stopScreen, switchDevice } = useCalls();
   const { state } = useAuth();
   const myName = state.status === 'authenticated' ? state.user.fullName : 'Moi';
+  const me = state.status === 'authenticated' ? state.user : null;
   const [picker, setPicker] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [settings, setSettings] = useState(false);
@@ -118,7 +120,7 @@ export function CallView() {
                 ) : (
                   <Audio stream={remote.camera} />
                 ))}
-              {!videoOn && <span className="call__avatar">{p.user.fullName.slice(0, 1)}</span>}
+              {!videoOn && <Avatar user={p.user} size={88} className="call__avatar" />}
               {!remote?.camera && <span className="muted call__connecting">Connexion…</span>}
               <p className="call__tile-name">
                 {p.user.fullName}
@@ -130,6 +132,8 @@ export function CallView() {
         <div className="call__tile call__tile--self">
           {call.type === 'VIDEO' && local.video ? (
             <Video stream={active.localStream} muted label="Votre vidéo" testId="local-video" />
+          ) : me ? (
+            <Avatar user={me} size={88} className="call__avatar" />
           ) : (
             <span className="call__avatar">{myName.slice(0, 1)}</span>
           )}

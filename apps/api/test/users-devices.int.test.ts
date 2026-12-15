@@ -93,6 +93,7 @@ describe('Consultation et recherche d’utilisateurs', () => {
       id: b.userId,
       username: 'bob',
       fullName: 'bob Test',
+      avatarId: null,
       statusMessage: null,
       presence: null,
     });
@@ -182,6 +183,16 @@ describe('Appareils', () => {
       .expect(200);
     expect(res.body.device.name).toBe('Bureau');
     await waitFor(() => events.some((e) => e.name === 'device:changed'));
+  });
+
+  it('prévient en temps réel les sessions de l’utilisateur quand son e-mail est confirmé', async () => {
+    const pc = await registerAndLogin(t, 'alice');
+    const { events } = await socketFor(pc.accessToken);
+    const token = t.mailer.tokenFor('alice@example.com');
+    await http().get(`/api/v1/auth/verify-email?token=${token}`).expect(200);
+    await waitFor(() => events.some((e) => e.name === 'user:email-verified'));
+    const event = events.find((e) => e.name === 'user:email-verified');
+    expect(event?.payload).toMatchObject({ userId: pc.userId });
   });
 
   it('active le contrôle à distance uniquement depuis l’appareil concerné, avec e-mail vérifié', async () => {
@@ -298,5 +309,73 @@ describe('Présence temps réel', () => {
     await http().patch('/api/v1/users/me').set(bearer(b.accessToken)).send({ presenceStatus: 'BUSY' });
     await waitFor(() => alice.events.filter((e) => e.name === 'user:online').length === 2);
     expect(alice.events.at(-1)?.payload).toEqual({ userId: b.userId, status: 'BUSY' });
+  });
+});
+
+describe('Photo de profil (/users/me/avatar)', () => {
+  // Plus petit JPEG reconnu : signature SOI + APP0, le reste n'est pas décodé par le serveur.
+  const jpeg = (seed: number) =>
+    Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, seed)]).toString('base64');
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(32),
+  ]).toString('base64');
+
+  it('enregistre, sert, remplace puis retire la photo ; elle apparaît dans les fiches des autres', async () => {
+    const a = await registerAndLogin(t, 'alice');
+    const b = await registerAndLogin(t, 'bob');
+    await linkUsers(t, a.userId, b.userId);
+
+    const first = await http()
+      .put('/api/v1/users/me/avatar')
+      .set(bearer(a.accessToken))
+      .send({ contentType: 'image/jpeg', data: jpeg(1) })
+      .expect(200);
+    const firstId = first.body.user.avatarId as string;
+    expect(firstId).toMatch(/^[0-9a-f-]{36}$/);
+
+    // Bob voit l'identifiant dans la recherche et peut lire l'image.
+    const found = await http().get('/api/v1/users?q=alice').set(bearer(b.accessToken)).expect(200);
+    expect(found.body.users[0].avatarId).toBe(firstId);
+    const img = await http()
+      .get(`/api/v1/users/${a.userId}/avatar/${firstId}`)
+      .set(bearer(b.accessToken))
+      .expect(200);
+    expect(img.body.avatar).toEqual({ contentType: 'image/jpeg', data: jpeg(1) });
+
+    // La photo n'est pas un document : absente de « mes fichiers ».
+    const mine = await http().get('/api/v1/files').set(bearer(a.accessToken)).expect(200);
+    expect(mine.body.files).toHaveLength(0);
+
+    // Remplacement : nouvel identifiant, l'ancien n'est plus servi.
+    const second = await http()
+      .put('/api/v1/users/me/avatar')
+      .set(bearer(a.accessToken))
+      .send({ contentType: 'image/png', data: png })
+      .expect(200);
+    expect(second.body.user.avatarId).not.toBe(firstId);
+    await http().get(`/api/v1/users/${a.userId}/avatar/${firstId}`).set(bearer(b.accessToken)).expect(404);
+    expect(await t.prisma.file.count({ where: { ownerId: a.userId } })).toBe(1);
+
+    const removed = await http().delete('/api/v1/users/me/avatar').set(bearer(a.accessToken)).expect(200);
+    expect(removed.body.user.avatarId).toBeNull();
+    expect(await t.prisma.file.count({ where: { ownerId: a.userId } })).toBe(0);
+  });
+
+  it("refuse un contenu qui n'est pas l'image annoncée, ou trop lourd", async () => {
+    const a = await registerAndLogin(t, 'alice');
+    const send = (body: object) =>
+      http().put('/api/v1/users/me/avatar').set(bearer(a.accessToken)).send(body);
+
+    await send({ contentType: 'image/png', data: jpeg(2) }).expect(400);
+    await send({ contentType: 'image/jpeg', data: Buffer.from('<svg/>').toString('base64') }).expect(400);
+    await send({ contentType: 'image/gif', data: jpeg(3) }).expect(400);
+    const big = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(70 * 1024)]).toString(
+      'base64',
+    );
+    expect([400, 413]).toContain((await send({ contentType: 'image/jpeg', data: big })).status);
+
+    const me = await http().get('/api/v1/users/me').set(bearer(a.accessToken)).expect(200);
+    expect(me.body.user.avatarId).toBeNull();
   });
 });

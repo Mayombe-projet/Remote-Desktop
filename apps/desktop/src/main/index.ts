@@ -18,6 +18,7 @@ import {
 } from 'electron';
 import { ApiClient } from './auth/api-client';
 import { ApiGateway } from './auth/api-gateway';
+import { AvatarCache } from './users/avatar-cache';
 import { AuthManager } from './auth/auth-manager';
 import { getInstallationId } from './auth/installation';
 import { EncryptedFileStore } from './auth/secret-store';
@@ -130,7 +131,8 @@ function bootstrapServices() {
     onUnauthorized: () => auth.expire(),
     emit: sendToRenderer,
     onEvent: (event) => {
-      if (event.type === 'remote:request') void remoteHost.onRequest(event.payload.session);
+      if (event.type === 'user:email-verified') auth.markEmailVerified(event.payload.userId);
+      else if (event.type === 'remote:request') void remoteHost.onRequest(event.payload.session);
       else if (event.type === 'remote:terminated') remoteHost.onTerminated(event.payload.sessionId);
       else if (event.type === 'realtime:status') remoteHost.onConnectivity(event.payload.connected);
     },
@@ -206,7 +208,8 @@ function bootstrapServices() {
     log: (message) => console.warn(`[mises-a-jour] ${message}`),
   });
 
-  return { auth, gateway, realtime, transfers, remoteHost, updates };
+  const avatars = new AvatarCache(gateway);
+  return { auth, gateway, realtime, transfers, remoteHost, updates, avatars };
 }
 
 /**

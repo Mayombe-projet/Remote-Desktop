@@ -53,10 +53,34 @@ export const userSummarySchema = z.object({
   id: z.uuid(),
   username: z.string(),
   fullName: z.string(),
+  avatarId: z.uuid().nullable(),
   statusMessage: z.string().nullable(),
   presence: presenceViewSchema,
 });
 export type UserSummary = z.infer<typeof userSummarySchema>;
+
+// ───────────────────────────── Photo de profil ─────────────────────────────
+
+/** Types d'image acceptés pour une photo de profil (vérifiés sur le contenu réel côté serveur). */
+export const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+/** Taille maximale d'une photo, après recadrage et compression par l'application (64 Kio). */
+export const AVATAR_MAX_BYTES = 64 * 1024;
+
+export const avatarUploadSchema = z.object({
+  contentType: z.enum(AVATAR_MIME_TYPES),
+  /** Image encodée en base64 (sans préfixe data:). */
+  data: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, { message: 'Image invalide' })
+    .max(Math.ceil(AVATAR_MAX_BYTES / 3) * 4, { message: 'Image trop lourde (64 Kio maximum)' }),
+});
+export type AvatarUpload = z.infer<typeof avatarUploadSchema>;
+
+export const avatarImageSchema = z.object({
+  contentType: z.enum(AVATAR_MIME_TYPES),
+  data: z.string(),
+});
+export type AvatarImage = z.infer<typeof avatarImageSchema>;
 
 export const userSearchSchema = z.object({
   q: z.string().trim().min(2, { message: '2 caractères minimum' }).max(64),
@@ -100,3 +124,5 @@ export const userOfflineEventSchema = z.object({ userId: z.uuid(), lastSeenAt: z
 export const deviceOnlineEventSchema = z.object({ deviceId: z.uuid() });
 export const deviceOfflineEventSchema = z.object({ deviceId: z.uuid(), lastSeenAt: z.string() });
 export const deviceChangedEventSchema = z.object({ deviceId: z.uuid() });
+/** L'adresse e-mail du compte vient d'être confirmée (lien ouvert, sur n'importe quel appareil). */
+export const userEmailVerifiedEventSchema = z.object({ userId: z.uuid(), verifiedAt: z.string() });

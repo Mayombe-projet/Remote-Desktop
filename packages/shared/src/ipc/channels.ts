@@ -56,6 +56,7 @@ import {
 } from '../files/schemas.js';
 import {
   deviceChangedEventSchema,
+  userEmailVerifiedEventSchema,
   deviceOfflineEventSchema,
   deviceOnlineEventSchema,
   deviceSummarySchema,
@@ -64,6 +65,7 @@ import {
   updateProfileSchema,
   userOfflineEventSchema,
   userSearchSchema,
+  avatarUploadSchema,
   userSummarySchema,
   userOnlineEventSchema,
 } from '../users/schemas.js';
@@ -171,6 +173,20 @@ export const ipcContract = {
   'users:search': {
     request: userSearchSchema,
     response: result(z.array(userSummarySchema)),
+  },
+  /** Remplace la photo de profil (image déjà recadrée et compressée par le renderer). */
+  'users:set-avatar': {
+    request: avatarUploadSchema,
+    response: result(myProfileSchema),
+  },
+  'users:remove-avatar': {
+    request: z.undefined(),
+    response: result(myProfileSchema),
+  },
+  /** Photo d'un utilisateur, en data URL ; null s'il n'en a pas. Mise en cache par le main. */
+  'users:get-avatar': {
+    request: z.object({ userId: z.uuid(), avatarId: z.uuid() }),
+    response: result(z.string().nullable()),
   },
   // ── Chat ──
   'conversations:list': {
@@ -421,6 +437,7 @@ export const rendererEventContract = {
   'device:online': deviceOnlineEventSchema,
   'device:offline': deviceOfflineEventSchema,
   'device:changed': deviceChangedEventSchema,
+  'user:email-verified': userEmailVerifiedEventSchema,
   'message:new': messageNewEventSchema,
   'message:update': messageUpdateEventSchema,
   'message:delete': messageDeleteEventSchema,

@@ -8,6 +8,7 @@ import type {
   RegisterInput,
   RendererEvent,
   UpdateProfileInput,
+  AvatarUpload,
 } from '@bureau/shared';
 
 /**
@@ -37,6 +38,9 @@ export interface BureauBridge {
     getMe(): Promise<IpcResponse<'users:get-me'>>;
     search(q: string): Promise<IpcResponse<'users:search'>>;
     updateMe(changes: UpdateProfileInput): Promise<IpcResponse<'users:update-me'>>;
+    setAvatar(upload: AvatarUpload): Promise<IpcResponse<'users:set-avatar'>>;
+    removeAvatar(): Promise<IpcResponse<'users:remove-avatar'>>;
+    getAvatar(userId: string, avatarId: string): Promise<IpcResponse<'users:get-avatar'>>;
   };
   conversations: {
     list(): Promise<IpcResponse<'conversations:list'>>;

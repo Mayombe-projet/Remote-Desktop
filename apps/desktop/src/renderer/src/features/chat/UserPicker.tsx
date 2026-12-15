@@ -1,5 +1,6 @@
 import type { UserSummary } from '@bureau/shared';
 import { useEffect, useId, useState } from 'react';
+import { Avatar } from '../../components/Avatar';
 
 interface UserPickerProps {
   label: string;
@@ -51,7 +52,10 @@ export function UserPicker({ label, excludeIds = [], onPick }: UserPickerProps) 
           {visible.map((u) => (
             <li key={u.id}>
               <button type="button" className="user-picker__item" onClick={() => onPick(u)}>
-                <strong>{u.fullName}</strong> <span className="muted">@{u.username}</span>
+                <Avatar user={u} size={28} />
+                <span>
+                  <strong>{u.fullName}</strong> <span className="muted">@{u.username}</span>
+                </span>
               </button>
             </li>
           ))}

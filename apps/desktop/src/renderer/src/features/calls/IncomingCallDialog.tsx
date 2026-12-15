@@ -1,4 +1,5 @@
 import { useCalls } from './CallContext';
+import { Avatar } from '../../components/Avatar';
 
 /** Appels entrants : fenêtre non bloquante, accepter ou refuser. */
 export function IncomingCallDialog() {
@@ -16,6 +17,7 @@ export function IncomingCallDialog() {
       <p className="incoming__kind">
         {call.type === 'VIDEO' ? 'Appel vidéo entrant' : 'Appel audio entrant'}
       </p>
+      <Avatar user={call.initiator} size={64} className="incoming__avatar" />
       <h2 id="incoming-title">{call.initiator.fullName}</h2>
       <p id="incoming-desc" className="muted">
         {call.title !== call.initiator.fullName ? call.title : 'vous appelle'}

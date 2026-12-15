@@ -6,6 +6,7 @@ import type {
   SessionSummary,
   registerSchema,
 } from '@bureau/shared';
+import { SocketEvent } from '@bureau/shared';
 import {
   ConflictException,
   HttpException,
@@ -22,6 +23,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { MAILER, type Mailer } from '../mail/mailer';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeServer } from '../realtime/realtime-server';
 import { PasswordService } from './password.service';
 import { SessionEvents } from './session-events';
 import { TokenService } from './token.service';
@@ -38,7 +40,7 @@ const userWithProfile = {
   username: true,
   emailVerifiedAt: true,
   createdAt: true,
-  profile: { select: { fullName: true } },
+  profile: { select: { fullName: true, avatarFileId: true } },
 } satisfies Prisma.UserSelect;
 
 type UserWithProfile = Prisma.UserGetPayload<{ select: typeof userWithProfile }>;
@@ -49,6 +51,7 @@ export function toPublicUser(u: UserWithProfile): PublicUser {
     email: u.email,
     username: u.username,
     fullName: u.profile?.fullName ?? u.username,
+    avatarId: u.profile?.avatarFileId ?? null,
     emailVerified: u.emailVerifiedAt !== null,
     createdAt: u.createdAt.toISOString(),
   };
@@ -64,6 +67,7 @@ export class AuthService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(SessionEvents) private readonly sessionEvents: SessionEvents,
     @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(RealtimeServer) private readonly realtime: RealtimeServer,
   ) {}
 
   // ───────────────────────────── Inscription ─────────────────────────────
@@ -387,11 +391,17 @@ export class AuthService {
 
   async verifyEmail(token: string, meta: RequestMeta): Promise<void> {
     const record = await this.consumeVerificationToken(token, 'EMAIL_VERIFICATION');
+    const verifiedAt = new Date();
     await this.prisma.user.update({
       where: { id: record.userId },
-      data: { emailVerifiedAt: new Date() },
+      data: { emailVerifiedAt: verifiedAt },
     });
     await this.audit.log({ action: 'auth.email_verified', actorUserId: record.userId, ...meta });
+    // Les applications ouvertes de l'utilisateur se mettent à jour sans rechargement.
+    this.realtime.toUsers([record.userId], SocketEvent.UserEmailVerified, {
+      userId: record.userId,
+      verifiedAt: verifiedAt.toISOString(),
+    });
   }
 
   async resendEmailVerification(userId: string): Promise<void> {

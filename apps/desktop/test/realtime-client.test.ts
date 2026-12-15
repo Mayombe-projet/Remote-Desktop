@@ -55,7 +55,7 @@ const message = (senderId: string, id: string) => ({
   id,
   conversationId: CONV,
   clientMessageId: id,
-  sender: { id: senderId, username: 'u', fullName: 'U' },
+  sender: { id: senderId, username: 'u', fullName: 'U', avatarId: null },
   body: 'salut',
   replyTo: null,
   reactions: [],

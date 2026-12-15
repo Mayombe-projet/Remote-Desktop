@@ -44,6 +44,10 @@ export interface ObjectStorage {
     options: { fileName: string; contentType: string; inline: boolean },
   ): Promise<string>;
   delete(key: string): Promise<void>;
+  /** Dépôt direct par le serveur (petits objets : photos de profil). */
+  put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  /** Lecture complète par le serveur (petits objets uniquement). */
+  get(key: string): Promise<Uint8Array | null>;
 }
 
 export const OBJECT_STORAGE = Symbol('OBJECT_STORAGE');
@@ -160,5 +164,21 @@ export class S3ObjectStorage implements ObjectStorage {
 
   async delete(key: string) {
     await this.internal.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  async put(key: string, body: Uint8Array, contentType: string) {
+    await this.internal.send(
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }),
+    );
+  }
+
+  async get(key: string): Promise<Uint8Array | null> {
+    try {
+      const res = await this.internal.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return res.Body ? await res.Body.transformToByteArray() : new Uint8Array();
+    } catch (err) {
+      if ((err as { name?: string }).name === 'NoSuchKey') return null;
+      throw err;
+    }
   }
 }

@@ -86,7 +86,12 @@ export const deliveredSchema = z.object({ conversationId: uuid, messageId: uuid 
 
 // ───────────────────────────── Sorties ─────────────────────────────
 
-export const userRefSchema = z.object({ id: uuid, username: z.string(), fullName: z.string() });
+export const userRefSchema = z.object({
+  id: uuid,
+  username: z.string(),
+  fullName: z.string(),
+  avatarId: uuid.nullable(),
+});
 export type UserRef = z.infer<typeof userRefSchema>;
 
 export const messageSchema = z.object({

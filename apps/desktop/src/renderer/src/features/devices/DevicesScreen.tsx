@@ -1,5 +1,7 @@
 import type { DeviceSummary, SessionSummary } from '@bureau/shared';
 import { useCallback, useEffect, useState } from 'react';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Icon } from '../../components/Icon';
 import { useRendererEvents } from '../../hooks/useRendererEvents';
 
 const PLATFORM: Record<string, string> = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
@@ -8,11 +10,25 @@ function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'jamais';
 }
 
+/** « il y a 5 min », « hier à 14:02 »… pour la dernière présence d'un appareil hors ligne. */
+function formatSeen(iso: string | null): string {
+  if (!iso) return 'jamais vu';
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return "vu à l'instant";
+  if (diff < 3600) return `vu il y a ${Math.round(diff / 60)} min`;
+  if (diff < 86_400) return `vu il y a ${Math.round(diff / 3600)} h`;
+  return `vu le ${formatDate(iso)}`;
+}
+
+type Confirm = { kind: 'revoke-device'; device: DeviceSummary } | { kind: 'revoke-all' } | null;
+
 export function DevicesScreen() {
   const [devices, setDevices] = useState<DeviceSummary[] | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [busy, setBusy] = useState(false);
 
   /** Recharge les listes ; ne touche au message d'erreur qu'en cas d'échec du chargement lui-même. */
   const load = useCallback(async () => {
@@ -49,6 +65,19 @@ export function DevicesScreen() {
     if (!r.ok) setError(r.error?.message ?? 'Erreur inattendue.');
   }
 
+  async function confirmAction() {
+    if (!confirm) return;
+    setBusy(true);
+    if (confirm.kind === 'revoke-device') {
+      const id = confirm.device.id;
+      await run(() => window.bureau.devices.revoke(id));
+    } else {
+      await window.bureau.sessions.revokeAll();
+    }
+    setBusy(false);
+    setConfirm(null);
+  }
+
   if (!devices || !sessions) {
     return (
       <p className="muted" aria-busy="true">
@@ -56,6 +85,11 @@ export function DevicesScreen() {
       </p>
     );
   }
+
+  // L'appareil courant en premier, puis ceux en ligne.
+  const ordered = [...devices].sort(
+    (a, b) => Number(b.current) - Number(a.current) || Number(b.online) - Number(a.online),
+  );
 
   return (
     <div className="stack">
@@ -68,79 +102,119 @@ export function DevicesScreen() {
       <section aria-labelledby="devices-title">
         <h2 id="devices-title">Appareils</h2>
         <ul className="cards">
-          {devices.map((d) => (
-            <li key={d.id} className="card" data-testid={`device-${d.id}`}>
-              <div className="card__head">
-                <span className={`dot ${d.online ? 'dot--on' : ''}`} aria-hidden="true" />
-                {renaming?.id === d.id ? (
-                  <form
-                    className="inline-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const name = renaming.name;
-                      setRenaming(null);
-                      void run(() => window.bureau.devices.update(d.id, { name }));
-                    }}
-                  >
-                    <input
-                      aria-label="Nouveau nom de l'appareil"
-                      value={renaming.name}
-                      maxLength={64}
-                      autoFocus
-                      onChange={(e) => setRenaming({ id: d.id, name: e.target.value })}
-                    />
-                    <button className="button" type="submit">
-                      OK
-                    </button>
-                  </form>
-                ) : (
-                  <strong>{d.name}</strong>
-                )}
-                {d.current && <span className="badge">Cet appareil</span>}
+          {ordered.map((d) => (
+            <li
+              key={d.id}
+              className={`card device${d.online ? ' device--online' : ''}${d.current ? ' device--current' : ''}`}
+              data-testid={`device-${d.id}`}
+            >
+              <div className="device__main">
+                <span className="device__icon" aria-hidden="true">
+                  <Icon
+                    name={d.platform === 'win32' || d.platform === 'linux' ? 'devices' : 'remote'}
+                    size={24}
+                  />
+                  <span className={`dot ${d.online ? 'dot--on' : ''}`} />
+                </span>
+
+                <div className="device__body">
+                  <div className="device__title">
+                    {renaming?.id === d.id ? (
+                      <form
+                        className="inline-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const name = renaming.name.trim();
+                          setRenaming(null);
+                          if (name && name !== d.name) {
+                            void run(() => window.bureau.devices.update(d.id, { name }));
+                          }
+                        }}
+                      >
+                        <input
+                          aria-label="Nouveau nom de l'appareil"
+                          value={renaming.name}
+                          maxLength={64}
+                          autoFocus
+                          onChange={(e) => setRenaming({ id: d.id, name: e.target.value })}
+                          onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+                        />
+                        <button className="button button--small button--primary" type="submit">
+                          OK
+                        </button>
+                        <button
+                          className="button button--small"
+                          type="button"
+                          onClick={() => setRenaming(null)}
+                        >
+                          Annuler
+                        </button>
+                      </form>
+                    ) : (
+                      <strong className="device__name">{d.name}</strong>
+                    )}
+                    {d.current && <span className="badge">Cet appareil</span>}
+                  </div>
+                  <p className="device__meta">
+                    {PLATFORM[d.platform] ?? d.platform} {d.osVersion}
+                    <span aria-hidden="true" className="device__sep" />
+                    Application {d.appVersion}
+                  </p>
+                </div>
+
+                <span className={`device__state${d.online ? ' device__state--on' : ''}`}>
+                  {d.online ? 'en ligne' : formatSeen(d.lastSeenAt)}
+                </span>
               </div>
-              <p className="muted">
-                {PLATFORM[d.platform] ?? d.platform} {d.osVersion} · application {d.appVersion} ·{' '}
-                {d.online ? 'en ligne' : `vu ${formatDate(d.lastSeenAt)}`}
-              </p>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={d.remoteControlEnabled}
-                  disabled={!d.current && !d.remoteControlEnabled}
-                  onChange={(e) =>
-                    void run(() =>
-                      window.bureau.devices.update(d.id, { remoteControlEnabled: e.target.checked }),
-                    )
-                  }
-                />
-                Autoriser les demandes de contrôle à distance
-              </label>
-              {!d.current && !d.remoteControlEnabled && (
-                <p className="text-field__hint">Ne peut être activé que depuis l'appareil lui-même.</p>
-              )}
-              <div className="card__actions">
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => setRenaming({ id: d.id, name: d.name })}
-                >
-                  Renommer
-                </button>
-                {!d.current && (
-                  <button
-                    type="button"
-                    className="button button--danger"
-                    onClick={() => {
-                      if (
-                        window.confirm(`Dissocier « ${d.name} » ? Ses sessions seront fermées immédiatement.`)
-                      ) {
-                        void run(() => window.bureau.devices.revoke(d.id));
-                      }
-                    }}
-                  >
-                    Dissocier
-                  </button>
-                )}
+
+              <div className="device__footer">
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={d.remoteControlEnabled}
+                    disabled={!d.current && !d.remoteControlEnabled}
+                    onChange={(e) =>
+                      void run(() =>
+                        window.bureau.devices.update(d.id, { remoteControlEnabled: e.target.checked }),
+                      )
+                    }
+                  />
+                  <span className="toggle__track" aria-hidden="true" />
+                  <span className="toggle__text">
+                    Autoriser les demandes de contrôle à distance
+                    <span className="toggle__hint">
+                      {!d.current && !d.remoteControlEnabled
+                        ? "Ne peut être activé que depuis l'appareil lui-même."
+                        : d.remoteControlEnabled
+                          ? 'Chaque demande vous sera soumise : vous choisissez vue seule ou contrôle.'
+                          : 'Personne ne peut demander à voir ou contrôler cet écran.'}
+                    </span>
+                  </span>
+                </label>
+
+                <div className="device__actions">
+                  {renaming?.id !== d.id && (
+                    <button
+                      type="button"
+                      className="button button--small button--ghost"
+                      onClick={() => setRenaming({ id: d.id, name: d.name })}
+                    >
+                      <Icon name="edit" size={16} />
+                      Renommer
+                    </button>
+                  )}
+                  {!d.current && (
+                    <button
+                      type="button"
+                      className="button button--small button--ghost button--danger-text"
+                      onClick={() => setConfirm({ kind: 'revoke-device', device: d })}
+                    >
+                      <Icon name="trash" size={16} />
+                      Dissocier
+                    </button>
+                  )}
+                </div>
               </div>
             </li>
           ))}
@@ -151,25 +225,35 @@ export function DevicesScreen() {
         <h2 id="sessions-title">Sessions ouvertes</h2>
         <ul className="cards">
           {sessions.map((s) => (
-            <li key={s.id} className="card">
-              <div className="card__head">
-                <strong>{s.device?.name ?? 'Appareil inconnu'}</strong>
-                {s.current && <span className="badge">Session actuelle</span>}
-              </div>
-              <p className="muted">
-                Ouverte le {formatDate(s.createdAt)} · dernière activité {formatDate(s.lastUsedAt)}
-                {s.ip ? ` · ${s.ip}` : ''}
-              </p>
-              {!s.current && (
-                <div className="card__actions">
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => void run(() => window.bureau.sessions.revoke(s.id))}
-                  >
-                    Fermer cette session
-                  </button>
+            <li key={s.id} className="card session">
+              <span className="session__icon" aria-hidden="true">
+                <Icon name="shield" size={20} />
+              </span>
+              <div className="session__body">
+                <div className="card__head">
+                  <strong>{s.device?.name ?? 'Appareil inconnu'}</strong>
+                  {s.current && <span className="badge">Session actuelle</span>}
                 </div>
+                <p className="device__meta">
+                  Ouverte le {formatDate(s.createdAt)}
+                  <span aria-hidden="true" className="device__sep" />
+                  dernière activité {formatDate(s.lastUsedAt)}
+                  {s.ip && (
+                    <>
+                      <span aria-hidden="true" className="device__sep" />
+                      {s.ip}
+                    </>
+                  )}
+                </p>
+              </div>
+              {!s.current && (
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => void run(() => window.bureau.sessions.revoke(s.id))}
+                >
+                  Fermer cette session
+                </button>
               )}
             </li>
           ))}
@@ -177,15 +261,33 @@ export function DevicesScreen() {
         <button
           type="button"
           className="button button--danger"
-          onClick={() => {
-            if (window.confirm('Fermer toutes les sessions, y compris celle-ci ?')) {
-              void window.bureau.sessions.revokeAll();
-            }
-          }}
+          onClick={() => setConfirm({ kind: 'revoke-all' })}
         >
+          <Icon name="logout" size={16} />
           Déconnecter tous les appareils
         </button>
       </section>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        icon={confirm?.kind === 'revoke-device' ? 'trash' : 'logout'}
+        title={
+          confirm?.kind === 'revoke-device'
+            ? `Dissocier « ${confirm.device.name} » ?`
+            : 'Déconnecter tous les appareils ?'
+        }
+        confirmLabel={confirm?.kind === 'revoke-device' ? 'Dissocier' : 'Tout déconnecter'}
+        pending={busy}
+        pendingLabel="En cours…"
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => void confirmAction()}
+      >
+        <p>
+          {confirm?.kind === 'revoke-device'
+            ? 'Ses sessions seront fermées immédiatement. Il devra se reconnecter pour réapparaître ici.'
+            : 'Toutes les sessions seront fermées, y compris celle-ci. Vous devrez vous reconnecter.'}
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

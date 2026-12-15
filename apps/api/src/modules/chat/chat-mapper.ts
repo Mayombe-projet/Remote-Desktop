@@ -4,7 +4,7 @@ import type { Prisma } from '../../generated/prisma/client';
 export const userRefSelect = {
   id: true,
   username: true,
-  profile: { select: { fullName: true } },
+  profile: { select: { fullName: true, avatarFileId: true } },
 } satisfies Prisma.UserSelect;
 
 export const messageInclude = {
@@ -31,7 +31,12 @@ export type MessageRow = Prisma.MessageGetPayload<{ include: typeof messageInclu
 type UserRefRow = Prisma.UserGetPayload<{ select: typeof userRefSelect }>;
 
 export function toUserRef(u: UserRefRow): UserRef {
-  return { id: u.id, username: u.username, fullName: u.profile?.fullName ?? u.username };
+  return {
+    id: u.id,
+    username: u.username,
+    fullName: u.profile?.fullName ?? u.username,
+    avatarId: u.profile?.avatarFileId ?? null,
+  };
 }
 
 const EXCERPT_LENGTH = 120;

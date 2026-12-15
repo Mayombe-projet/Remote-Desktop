@@ -69,6 +69,8 @@ export const publicUserSchema = z.object({
   email: z.string(),
   username: z.string(),
   fullName: z.string(),
+  /** Photo de profil (identifiant stable : change à chaque nouvelle photo), ou null. */
+  avatarId: z.uuid().nullable(),
   emailVerified: z.boolean(),
   createdAt: z.string(),
 });

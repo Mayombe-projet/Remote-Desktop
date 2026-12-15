@@ -121,6 +121,13 @@ test('Scénario 1 : créer un compte, se connecter et retrouver sa session', asy
 
   // 5. Déconnexion, puis redémarrage : retour à l'écran de connexion.
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  // Fenêtre de confirmation : Annuler ne déconnecte pas, le second clic confirme.
+  const confirm = page.getByRole('dialog', { name: 'Se déconnecter ?' });
+  await confirm.getByRole('button', { name: 'Annuler' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByTestId('current-user')).toBeVisible();
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await confirm.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
   await app.close();
 

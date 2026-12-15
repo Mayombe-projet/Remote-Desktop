@@ -1,7 +1,18 @@
-import type { MyProfile, updateProfileSchema, UserSummary } from '@bureau/shared';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  AVATAR_MAX_BYTES,
+  type AvatarImage,
+  type AvatarUpload,
+  type MyProfile,
+  type updateProfileSchema,
+  type UserSummary,
+} from '@bureau/shared';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { z } from 'zod';
 import type { RequestMeta } from '../../common/request-meta';
+import { ENV, type Env } from '../../config/env';
+import { detectKind } from '../files/content-inspector';
+import { OBJECT_STORAGE, type ObjectStorage } from '../files/object-storage';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { toPublicUser } from '../auth/auth.service';
@@ -18,13 +29,15 @@ const meSelect = {
   username: true,
   emailVerifiedAt: true,
   createdAt: true,
-  profile: { select: { fullName: true, statusMessage: true, presenceStatus: true, locale: true } },
+  profile: {
+    select: { fullName: true, avatarFileId: true, statusMessage: true, presenceStatus: true, locale: true },
+  },
 } satisfies Prisma.UserSelect;
 
 const summarySelect = {
   id: true,
   username: true,
-  profile: { select: { fullName: true, statusMessage: true } },
+  profile: { select: { fullName: true, avatarFileId: true, statusMessage: true } },
 } satisfies Prisma.UserSelect;
 
 /** Utilisateurs consultables : actifs et non supprimés. */
@@ -36,7 +49,105 @@ export class UsersService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PresenceService) private readonly presence: PresenceService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  private readonly logger = new Logger(UsersService.name);
+
+  // ───────────────────────────── Photo de profil ─────────────────────────────
+
+  /**
+   * Remplace la photo de profil. Le contenu réel doit correspondre au type déclaré (signature du
+   * fichier) ; l'ancienne photo est supprimée du stockage une fois la nouvelle enregistrée.
+   */
+  async setAvatar(userId: string, upload: AvatarUpload, meta: RequestMeta): Promise<MyProfile> {
+    const bytes = new Uint8Array(Buffer.from(upload.data, 'base64'));
+    if (bytes.length === 0 || bytes.length > AVATAR_MAX_BYTES) {
+      throw new BadRequestException('Image trop lourde (64 Kio maximum)');
+    }
+    const kind = detectKind(bytes);
+    const expected = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' }[upload.contentType];
+    if (kind !== expected) throw new BadRequestException('Le contenu ne correspond pas à une image valide');
+
+    const fileId = randomUUID();
+    const objectKey = `avatars/${userId}/${fileId}`;
+    await this.storage.put(objectKey, bytes, upload.contentType);
+
+    const previous = await this.prisma.$transaction(async (tx) => {
+      const profile = await tx.userProfile.findUniqueOrThrow({
+        where: { userId },
+        select: { avatar: { select: { id: true, objectKey: true } } },
+      });
+      await tx.file.create({
+        data: {
+          id: fileId,
+          ownerId: userId,
+          bucket: this.env.S3_BUCKET,
+          objectKey,
+          originalName: `photo-de-profil.${expected === 'jpeg' ? 'jpg' : expected}`,
+          displayName: 'Photo de profil',
+          mimeType: upload.contentType,
+          sizeBytes: BigInt(bytes.length),
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          status: 'READY',
+        },
+      });
+      await tx.userProfile.update({ where: { userId }, data: { avatarFileId: fileId } });
+      if (profile.avatar) await tx.file.delete({ where: { id: profile.avatar.id } });
+      return profile.avatar;
+    });
+    if (previous) await this.deleteObject(previous.objectKey);
+
+    await this.audit.log({ action: 'user.avatar_updated', actorUserId: userId, ...meta });
+    return this.getMe(userId);
+  }
+
+  async removeAvatar(userId: string, meta: RequestMeta): Promise<MyProfile> {
+    const previous = await this.prisma.$transaction(async (tx) => {
+      const profile = await tx.userProfile.findUniqueOrThrow({
+        where: { userId },
+        select: { avatar: { select: { id: true, objectKey: true } } },
+      });
+      if (!profile.avatar) return null;
+      await tx.userProfile.update({ where: { userId }, data: { avatarFileId: null } });
+      await tx.file.delete({ where: { id: profile.avatar.id } });
+      return profile.avatar;
+    });
+    if (previous) {
+      await this.deleteObject(previous.objectKey);
+      await this.audit.log({ action: 'user.avatar_removed', actorUserId: userId, ...meta });
+    }
+    return this.getMe(userId);
+  }
+
+  /**
+   * Photo d'un utilisateur visible. `avatarId` doit être la photo actuelle : une ancienne référence
+   * renvoie 404 (le client recharge alors la fiche).
+   */
+  async getAvatar(userId: string, avatarId: string): Promise<AvatarImage> {
+    const profile = await this.prisma.userProfile.findFirst({
+      where: { userId, avatarFileId: avatarId, user: visibleUser },
+      select: { avatar: { select: { objectKey: true, mimeType: true } } },
+    });
+    const avatar = profile?.avatar;
+    if (!avatar) throw new NotFoundException('Photo introuvable');
+    const bytes = await this.storage.get(avatar.objectKey);
+    if (!bytes) throw new NotFoundException('Photo introuvable');
+    return {
+      contentType: avatar.mimeType as AvatarImage['contentType'],
+      data: Buffer.from(bytes).toString('base64'),
+    };
+  }
+
+  /** Suppression best effort : un objet orphelin ne doit pas faire échouer la requête. */
+  private async deleteObject(key: string): Promise<void> {
+    try {
+      await this.storage.delete(key);
+    } catch (err) {
+      this.logger.warn(`Ancienne photo non supprimée du stockage (${key}) : ${String(err)}`);
+    }
+  }
 
   async getMe(userId: string): Promise<MyProfile> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: meSelect });
@@ -111,6 +222,7 @@ export class UsersService {
       id: user.id,
       username: user.username,
       fullName: user.profile?.fullName ?? user.username,
+      avatarId: user.profile?.avatarFileId ?? null,
       statusMessage: user.profile?.statusMessage ?? null,
       presence: await this.presence.viewFor(viewerId, user.id),
     };

@@ -1,5 +1,16 @@
-import { updateProfileSchema, userSearchSchema } from '@bureau/shared';
-import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { avatarUploadSchema, updateProfileSchema, userSearchSchema } from '@bureau/shared';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Put,
+  Query,
+} from '@nestjs/common';
 import type { z } from 'zod';
 import { type RequestMeta, ReqMeta } from '../../common/request-meta';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
@@ -23,6 +34,28 @@ export class UsersController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return { user: await this.users.updateMe(auth.userId, body, meta) };
+  }
+
+  @Put('me/avatar')
+  async setAvatar(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(avatarUploadSchema)) body: z.output<typeof avatarUploadSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { user: await this.users.setAvatar(auth.userId, body, meta) };
+  }
+
+  @Delete('me/avatar')
+  async removeAvatar(@CurrentAuth() auth: AuthContext, @ReqMeta() meta: RequestMeta) {
+    return { user: await this.users.removeAvatar(auth.userId, meta) };
+  }
+
+  @Get(':userId/avatar/:avatarId')
+  async getAvatar(
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Param('avatarId', new ParseUUIDPipe()) avatarId: string,
+  ) {
+    return { avatar: await this.users.getAvatar(userId, avatarId) };
   }
 
   @Get()

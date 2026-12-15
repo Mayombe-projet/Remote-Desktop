@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import { applyNewMessage, excerpt, formatTime } from './chat-state';
 import { ConversationView } from './ConversationView';
 import { NewConversationPanel } from './NewConversationPanel';
+import { Avatar } from '../../components/Avatar';
+import { Icon } from '../../components/Icon';
 
 /** Messagerie : liste des conversations à gauche, fil de la conversation sélectionnée à droite. */
 export function ConversationsScreen() {
@@ -120,6 +122,13 @@ export function ConversationsScreen() {
                   onClick={() => open(c.id)}
                   data-testid="conversation-item"
                 >
+                  {c.peer ? (
+                    <Avatar user={c.peer} size={40} className="conv-item__avatar" />
+                  ) : (
+                    <span className="conv-item__avatar conv-item__group" aria-hidden="true">
+                      <Icon name="users" size={20} />
+                    </span>
+                  )}
                   <span className="conv-item__title">
                     {c.peer && (
                       <span

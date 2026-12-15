@@ -17,7 +17,7 @@ const msg = (id: string, createdAt: string, senderId = 'other', body = id): Mess
   id,
   conversationId: CONV,
   clientMessageId: `client-${id}`,
-  sender: { id: senderId, username: senderId, fullName: senderId },
+  sender: { id: senderId, username: senderId, fullName: senderId, avatarId: null },
   body,
   replyTo: null,
   reactions: [],
@@ -62,7 +62,7 @@ describe('markDeleted', () => {
 
 describe('applyReceipt', () => {
   const member: Member = {
-    user: { id: 'b', username: 'b', fullName: 'B' },
+    user: { id: 'b', username: 'b', fullName: 'B', avatarId: null },
     role: 'MEMBER',
     joinedAt: T(0),
     lastReadAt: T(5),

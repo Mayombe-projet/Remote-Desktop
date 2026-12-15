@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { TextField } from '../../components/TextField';
 import { useAuth } from '../auth/AuthContext';
 import { apiErrors, type FieldErrors, zodFieldErrors } from '../auth/form-errors';
+import { AvatarEditor } from './AvatarEditor';
 
 const STATUS_LABELS: Record<PresenceStatus, string> = {
   AVAILABLE: 'Disponible',
@@ -12,7 +13,8 @@ const STATUS_LABELS: Record<PresenceStatus, string> = {
 };
 
 export function ProfileScreen() {
-  const { setUser } = useAuth();
+  const { setUser, state: authState } = useAuth();
+  const emailVerified = authState.status === 'authenticated' && authState.user.emailVerified;
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [form, setForm] = useState({
     fullName: '',
@@ -74,13 +76,20 @@ export function ProfileScreen() {
 
   return (
     <div className="panel">
+      <AvatarEditor
+        profile={profile}
+        onChange={(next) => {
+          setProfile(next);
+          setUser(next);
+        }}
+      />
       <dl className="about">
         <dt>Nom d'utilisateur</dt>
         <dd>@{profile.username}</dd>
         <dt>Adresse e-mail</dt>
         <dd>
           {profile.email}{' '}
-          {profile.emailVerified ? (
+          {profile.emailVerified || emailVerified ? (
             <span className="badge badge--ok">vérifiée</span>
           ) : (
             <>

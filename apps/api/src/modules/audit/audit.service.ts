@@ -16,6 +16,8 @@ export type AuditAction =
   | 'auth.password_reset'
   | 'auth.email_verified'
   | 'user.profile_updated'
+  | 'user.avatar_updated'
+  | 'user.avatar_removed'
   | 'device.updated'
   | 'device.remote_control_enabled'
   | 'device.remote_control_disabled'

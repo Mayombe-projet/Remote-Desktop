@@ -53,9 +53,31 @@
   border-bottom: 1px solid var(--border);
   padding: 10px 14px;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 10px;
   cursor: pointer;
+}
+
+.conv-item__avatar {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.conv-item__group {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.conv-item__title,
+.conv-item__last {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .conv-item:hover,
@@ -82,7 +104,7 @@
 }
 
 .conv-item__last {
-  grid-column: 1;
+  grid-column: 2;
   font-size: 0.88rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,14 +112,14 @@
 }
 
 .unread {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1 / span 2;
   align-self: center;
   min-width: 22px;
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 0.8rem;
   font-weight: 600;
   text-align: center;
@@ -387,7 +409,7 @@
 
 .segmented button[aria-selected='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .user-picker {
@@ -419,6 +441,9 @@
 }
 
 .user-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   text-align: left;
   font: inherit;
@@ -469,8 +494,13 @@
 
 .member-list__item {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+}
+
+.member-list__who {
+  flex: 1;
+  min-width: 0;
 }
 
 .member-list__actions {

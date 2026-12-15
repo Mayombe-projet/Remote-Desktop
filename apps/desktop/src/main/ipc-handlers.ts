@@ -26,6 +26,7 @@ import type { IpcHandlers } from './ipc-dispatcher';
 import type { RealtimeClient } from './realtime/realtime-client';
 import type { RemoteHost } from './remote/remote-host';
 import type { UpdateManager } from './updates/update-manager';
+import type { AvatarCache } from './users/avatar-cache';
 
 export interface HandlerDeps {
   auth: AuthManager;
@@ -44,6 +45,7 @@ export interface HandlerDeps {
   reveal(path: string): void;
   /** Côté ordinateur contrôlé : validation et exécution des entrées, arrêt immédiat. */
   remoteHost: Pick<RemoteHost, 'handleInput' | 'stop'>;
+  avatars: AvatarCache;
 }
 
 const nothing = z.null();
@@ -66,6 +68,7 @@ export function createIpcHandlers({
   listScreenSources,
   selectScreenSource,
   remoteHost,
+  avatars,
 }: HandlerDeps): IpcHandlers {
   return {
     'app:get-info': () => appInfo(),
@@ -91,6 +94,22 @@ export function createIpcHandlers({
       auth.updateUser(r.data.user);
       return { ok: true, data: r.data.user };
     },
+    'users:set-avatar': async (upload) => {
+      const r = await gateway.request('PUT', '/users/me/avatar', z.object({ user: myProfileSchema }), upload);
+      if (!r.ok) return r;
+      auth.updateUser(r.data.user);
+      if (r.data.user.avatarId) {
+        avatars.remember(r.data.user.avatarId, `data:${upload.contentType};base64,${upload.data}`);
+      }
+      return { ok: true, data: r.data.user };
+    },
+    'users:remove-avatar': async () => {
+      const r = await gateway.request('DELETE', '/users/me/avatar', z.object({ user: myProfileSchema }));
+      if (!r.ok) return r;
+      auth.updateUser(r.data.user);
+      return { ok: true, data: r.data.user };
+    },
+    'users:get-avatar': ({ userId, avatarId }) => avatars.get(userId, avatarId),
     'users:update-me': async (changes) => {
       const r = await gateway.request('PATCH', '/users/me', z.object({ user: myProfileSchema }), changes);
       if (!r.ok) return r;

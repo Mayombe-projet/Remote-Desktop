@@ -3,6 +3,10 @@ import { useState } from 'react';
 import { type SectionId, sections } from '../app/navigation';
 import { useAuth } from '../features/auth/AuthContext';
 import { useRealtimeStatus } from '../hooks/useRendererEvents';
+import { ConfirmDialog } from './ConfirmDialog';
+import { Icon } from './Icon';
+import { SignalMark } from './SignalMark';
+import { Avatar } from './Avatar';
 
 interface SidebarProps {
   active: SectionId;
@@ -13,11 +17,15 @@ interface SidebarProps {
 export function Sidebar({ active, onSelect, user }: SidebarProps) {
   const { logout } = useAuth();
   const [leaving, setLeaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const connected = useRealtimeStatus();
 
   return (
     <nav className="sidebar" aria-label="Navigation principale">
-      <div className="sidebar__brand">Bureau à Distance</div>
+      <div className="sidebar__brand">
+        <SignalMark size={18} live={connected} />
+        <span>Bureau à Distance</span>
+      </div>
       <ul className="sidebar__list">
         {sections.map((s) => (
           <li key={s.id}>
@@ -28,33 +36,53 @@ export function Sidebar({ active, onSelect, user }: SidebarProps) {
               onClick={() => onSelect(s.id)}
               title={`${s.label} (Ctrl+${s.shortcut})`}
             >
-              {s.label}
+              <Icon name={s.icon} />
+              <span className="sidebar__label">{s.label}</span>
+              <kbd className="sidebar__key" aria-hidden="true">
+                {s.shortcut}
+              </kbd>
             </button>
           </li>
         ))}
       </ul>
       <div className="sidebar__account">
-        <p className="sidebar__user" data-testid="current-user">
-          <strong>{user.fullName}</strong>
-          <span className="muted">@{user.username}</span>
-          {!user.emailVerified && <span className="badge">E-mail non vérifié</span>}
-        </p>
+        <div className="sidebar__identity">
+          <Avatar user={user} size={36} />
+          <p className="sidebar__user" data-testid="current-user">
+            <strong>{user.fullName}</strong>
+            <span className="sidebar__handle">@{user.username}</span>
+            {!user.emailVerified && <span className="badge badge--pending">E-mail non vérifié</span>}
+          </p>
+        </div>
         <p className="sidebar__status" role="status" data-testid="realtime-status">
           <span className={`dot ${connected ? 'dot--on' : ''}`} aria-hidden="true" />
           {connected ? 'Connecté' : 'Hors connexion'}
         </p>
         <button
           type="button"
-          className="button"
+          className="button button--ghost sidebar__logout"
           disabled={leaving}
-          onClick={() => {
-            setLeaving(true);
-            void logout();
-          }}
+          aria-haspopup="dialog"
+          onClick={() => setConfirming(true)}
         >
-          Se déconnecter
+          <Icon name="logout" size={18} />
+          <span className="sidebar__label">Se déconnecter</span>
         </button>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        title="Se déconnecter ?"
+        confirmLabel="Se déconnecter"
+        pending={leaving}
+        pendingLabel="Déconnexion…"
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setLeaving(true);
+          void logout();
+        }}
+      >
+        <p>Vous quitterez votre session sur cet ordinateur. Vous pourrez vous reconnecter à tout moment.</p>
+      </ConfirmDialog>
     </nav>
   );
 }
