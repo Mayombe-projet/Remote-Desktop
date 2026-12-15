@@ -1,4 +1,4 @@
-import type { IpcError, PublicUser } from '@bureau/shared';
+import type { IpcError, MfaMethod, PublicUser, RendererMfaChallenge } from '@bureau/shared';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 type AuthState =
@@ -6,9 +6,15 @@ type AuthState =
   | { status: 'anonymous'; notice?: string }
   | { status: 'authenticated'; user: PublicUser };
 
+/** Issue d'une tentative de connexion : ouverte, refusée, ou en attente du second facteur. */
+export type LoginOutcome =
+  { ok: true } | { ok: false; error: IpcError } | { ok: 'mfa'; challenge: RendererMfaChallenge };
+
 interface AuthApi {
   state: AuthState;
-  login(identifier: string, password: string): Promise<IpcError | null>;
+  login(identifier: string, password: string): Promise<LoginOutcome>;
+  /** Seconde étape de la connexion en cours. */
+  verifyMfa(method: MfaMethod, code: string): Promise<IpcError | null>;
   logout(): Promise<void>;
   /** Met à jour l'utilisateur affiché (après modification du profil). */
   setUser(user: PublicUser): void;
@@ -73,6 +79,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       state,
       async login(identifier, password) {
         const r = await window.bureau.auth.login(identifier, password);
+        if (!r.ok) return { ok: false, error: r.error };
+        if ('mfa' in r.data) return { ok: 'mfa', challenge: r.data.mfa };
+        setState({ status: 'authenticated', user: r.data.user });
+        return { ok: true };
+      },
+      async verifyMfa(method, code) {
+        const r = await window.bureau.auth.verifyMfa(method, code);
         if (!r.ok) return r.error;
         setState({ status: 'authenticated', user: r.data.user });
         return null;

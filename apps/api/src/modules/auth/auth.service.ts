@@ -2,6 +2,8 @@ import type {
   AuthTokens,
   DeviceInfo,
   LoginResponse,
+  LoginStepResponse,
+  MfaMethod,
   PublicUser,
   SessionSummary,
   registerSchema,
@@ -24,6 +26,7 @@ import { AuditService } from '../audit/audit.service';
 import { MAILER, type Mailer } from '../mail/mailer';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeServer } from '../realtime/realtime-server';
+import { MfaService } from './mfa.service';
 import { PasswordService } from './password.service';
 import { SessionEvents } from './session-events';
 import { TokenService } from './token.service';
@@ -68,6 +71,7 @@ export class AuthService {
     @Inject(SessionEvents) private readonly sessionEvents: SessionEvents,
     @Inject(MAILER) private readonly mailer: Mailer,
     @Inject(RealtimeServer) private readonly realtime: RealtimeServer,
+    @Inject(MfaService) private readonly mfa: MfaService,
   ) {}
 
   // ───────────────────────────── Inscription ─────────────────────────────
@@ -103,10 +107,17 @@ export class AuthService {
     password: string,
     device: DeviceInfo,
     meta: RequestMeta,
-  ): Promise<LoginResponse> {
+  ): Promise<LoginStepResponse> {
     const user = await this.prisma.user.findFirst({
       where: identifier.includes('@') ? { email: identifier } : { username: identifier },
-      select: { ...userWithProfile, passwordHash: true, status: true, deletedAt: true },
+      select: {
+        ...userWithProfile,
+        passwordHash: true,
+        status: true,
+        deletedAt: true,
+        totpEnabledAt: true,
+        emailOtpEnabledAt: true,
+      },
     });
 
     // Verrouillage temporaire après trop d'échecs (protection force brute par compte,
@@ -137,6 +148,36 @@ export class AuthService {
       });
     }
 
+    // Double authentification : aucune session n'est créée avant le second facteur.
+    if (this.mfa.isEnabled(user)) {
+      return { mfaRequired: true, challenge: await this.mfa.createLoginChallenge(user, device, meta) };
+    }
+    return this.openSession(user, device, meta);
+  }
+
+  /** Seconde étape de connexion : code TOTP, code e-mail ou code de secours. */
+  async completeMfaLogin(
+    challengeId: string,
+    method: MfaMethod,
+    code: string,
+    meta: RequestMeta,
+  ): Promise<LoginResponse> {
+    const { userId, device } = await this.mfa.verifyLoginChallenge(challengeId, method, code, meta);
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { ...userWithProfile, status: true, deletedAt: true },
+    });
+    if (user.status !== 'ACTIVE' || user.deletedAt !== null)
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    return this.openSession(user, device, meta);
+  }
+
+  /** Enregistre l'appareil, ouvre la session et émet les jetons. */
+  private async openSession(
+    user: UserWithProfile,
+    device: DeviceInfo,
+    meta: RequestMeta,
+  ): Promise<LoginResponse> {
     const result = await this.prisma.$transaction(async (tx) => {
       const dev = await tx.device.upsert({
         where: { userId_installationId: { userId: user.id, installationId: device.installationId } },

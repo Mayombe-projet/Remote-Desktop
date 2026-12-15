@@ -1711,3 +1711,171 @@ h3 {
 .text-field__secret input::-ms-reveal {
   display: none;
 }
+
+/* ── Vérification en deux étapes ─────────────────────────────────────── */
+.otp-input {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.otp-input::placeholder {
+  color: var(--border-strong);
+}
+
+.mfa-alt {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.mfa-alt .link:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+.security {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.security__head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.security__head p {
+  margin: 4px 0 0;
+}
+
+.security__shield {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--signal-soft);
+  color: var(--signal-text);
+}
+
+.security__shield--on {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.security__methods {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.security__method {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+}
+
+.security__method + .security__method {
+  border-top: 1px solid var(--border);
+}
+
+.security__method p {
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+.mfa-flow {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  animation: rise var(--dur) var(--ease-out);
+}
+
+.mfa-flow p {
+  margin: 0;
+}
+
+.mfa-flow__title {
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.mfa-confirm__form {
+  display: grid;
+  gap: 12px;
+  max-width: 280px;
+}
+
+.mfa-totp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+/* Le QR reste noir sur blanc, y compris en thème sombre : les applications le lisent mieux. */
+.mfa-totp__qr {
+  flex: none;
+  width: 200px;
+  height: 200px;
+  padding: 8px;
+  background: #fff;
+  border-radius: var(--radius);
+  image-rendering: pixelated;
+}
+
+.mfa-totp__steps {
+  flex: 1;
+  min-width: 240px;
+  display: grid;
+  gap: 12px;
+}
+
+.mfa-totp__secret {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mfa-totp__secret code,
+.mfa-codes__list code {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 0.95rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  user-select: all;
+}
+
+.mfa-codes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}

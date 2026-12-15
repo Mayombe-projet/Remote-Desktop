@@ -5,6 +5,9 @@ import {
   type IpcError,
   type IpcResponse,
   loginResponseSchema,
+  loginStepResponseSchema,
+  type LoginResponse,
+  type MfaMethod,
   type PublicUser,
   publicUserSchema,
   type RegisterInput,
@@ -42,6 +45,8 @@ interface State {
  */
 export class AuthManager {
   private state: State | null = null;
+  /** Connexion en attente du second facteur (mot de passe déjà vérifié). */
+  private pendingChallenge: string | null = null;
   private refreshInFlight: Promise<Result<State>> | null = null;
   private readonly listeners = new Set<SessionListener>();
 
@@ -73,13 +78,54 @@ export class AuthManager {
   }
 
   async login(identifier: string, password: string): Promise<IpcResponse<'auth:login'>> {
-    const r = await this.api.request('POST', '/auth/login', loginResponseSchema, {
+    this.pendingChallenge = null;
+    const r = await this.api.request('POST', '/auth/login', loginStepResponseSchema, {
       body: { identifier, password, device: this.device() },
     });
     if (!r.ok) return fail(r);
-    this.applyTokens(r.data, r.data.user);
+    if ('mfaRequired' in r.data) {
+      const { challengeId, ...mfa } = r.data.challenge;
+      this.pendingChallenge = challengeId;
+      return { ok: true, data: { mfa } };
+    }
+    return { ok: true, data: this.completeLogin(r.data) };
+  }
+
+  /** Seconde étape : code de l'application, code reçu par e-mail ou code de secours. */
+  async verifyMfa(method: MfaMethod, code: string): Promise<IpcResponse<'auth:mfa-verify'>> {
+    const challengeId = this.pendingChallenge;
+    if (!challengeId)
+      return {
+        ok: false,
+        error: { code: 'MFA_EXPIRED', message: 'Vérification expirée. Reconnectez-vous.' },
+      };
+    const r = await this.api.request('POST', '/auth/login/mfa', loginResponseSchema, {
+      body: { challengeId, method, code },
+    });
+    if (!r.ok) {
+      // Défi épuisé ou expiré côté serveur : retour à l'écran de connexion.
+      if (r.error.message.startsWith('Vérification expirée')) this.pendingChallenge = null;
+      return fail(r);
+    }
+    this.pendingChallenge = null;
+    return { ok: true, data: this.completeLogin(r.data) };
+  }
+
+  async sendMfaEmail(): Promise<IpcResponse<'auth:mfa-send-email'>> {
+    const challengeId = this.pendingChallenge;
+    if (!challengeId)
+      return {
+        ok: false,
+        error: { code: 'MFA_EXPIRED', message: 'Vérification expirée. Reconnectez-vous.' },
+      };
+    const r = await this.api.request('POST', '/auth/login/mfa/email', z.null(), { body: { challengeId } });
+    return r.ok ? { ok: true, data: null } : fail(r);
+  }
+
+  private completeLogin(data: LoginResponse): RendererSession {
+    this.applyTokens(data, data.user);
     this.emit({ authenticated: true, expired: false });
-    return { ok: true, data: { user: r.data.user } };
+    return { user: data.user };
   }
 
   /** Au démarrage : reprend la session mémorisée, s'il y en a une. */

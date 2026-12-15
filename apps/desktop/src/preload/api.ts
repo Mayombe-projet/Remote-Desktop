@@ -8,6 +8,7 @@ import type {
   RegisterInput,
   RendererEvent,
   UpdateProfileInput,
+  MfaMethod,
   AvatarUpload,
 } from '@bureau/shared';
 
@@ -33,6 +34,18 @@ export interface BureauBridge {
     forgotPassword(email: string): Promise<IpcResponse<'auth:forgot-password'>>;
     resetPassword(token: string, password: string): Promise<IpcResponse<'auth:reset-password'>>;
     resendVerification(): Promise<IpcResponse<'auth:resend-verification'>>;
+    verifyMfa(method: MfaMethod, code: string): Promise<IpcResponse<'auth:mfa-verify'>>;
+    sendMfaEmail(): Promise<IpcResponse<'auth:mfa-send-email'>>;
+  };
+  mfa: {
+    status(): Promise<IpcResponse<'mfa:status'>>;
+    totpSetup(password: string): Promise<IpcResponse<'mfa:totp-setup'>>;
+    totpEnable(code: string): Promise<IpcResponse<'mfa:totp-enable'>>;
+    totpDisable(password: string): Promise<IpcResponse<'mfa:totp-disable'>>;
+    emailSetup(password: string): Promise<IpcResponse<'mfa:email-setup'>>;
+    emailEnable(code: string): Promise<IpcResponse<'mfa:email-enable'>>;
+    emailDisable(password: string): Promise<IpcResponse<'mfa:email-disable'>>;
+    recoveryCodes(password: string): Promise<IpcResponse<'mfa:recovery-codes'>>;
   };
   users: {
     getMe(): Promise<IpcResponse<'users:get-me'>>;

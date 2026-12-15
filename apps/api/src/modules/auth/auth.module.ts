@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { MfaService } from './mfa.service';
 import { PasswordService } from './password.service';
 import { SessionEvents } from './session-events';
 import { SessionValidator } from './session-validator';
@@ -14,6 +15,7 @@ import { TokenService } from './token.service';
   providers: [
     AuthService,
     PasswordService,
+    MfaService,
     TokenService,
     SessionValidator,
     SessionEvents,

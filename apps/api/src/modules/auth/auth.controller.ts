@@ -1,6 +1,10 @@
 import {
   forgotPasswordSchema,
   loginSchema,
+  mfaChallengeRefSchema,
+  mfaCodeSchema,
+  mfaPasswordSchema,
+  mfaVerifySchema,
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
@@ -26,6 +30,7 @@ import { type RequestMeta, ReqMeta } from '../../common/request-meta';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { CurrentAuth, Public } from './auth.guard';
 import { AuthService } from './auth.service';
+import { MfaService } from './mfa.service';
 import type { AuthContext } from './session-validator';
 
 const MINUTE = 60_000;
@@ -34,7 +39,10 @@ const limit = (count: number) => Throttle({ default: { limit: count, ttl: MINUTE
 /** Routes d'authentification — documentées dans docs/API.md. */
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(MfaService) private readonly mfa: MfaService,
+  ) {}
 
   @Public()
   @limit(5)
@@ -55,6 +63,110 @@ export class AuthController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return this.auth.login(body.identifier, body.password, body.device, meta);
+  }
+
+  /** Seconde étape d'une connexion protégée par la double authentification. */
+  @Public()
+  @limit(10)
+  @Post('login/mfa')
+  @HttpCode(200)
+  loginMfa(
+    @Body(new ZodValidationPipe(mfaVerifySchema)) body: z.output<typeof mfaVerifySchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.auth.completeMfaLogin(body.challengeId, body.method, body.code, meta);
+  }
+
+  @Public()
+  @limit(5)
+  @Post('login/mfa/email')
+  @HttpCode(204)
+  async loginMfaEmail(
+    @Body(new ZodValidationPipe(mfaChallengeRefSchema)) body: z.output<typeof mfaChallengeRefSchema>,
+  ): Promise<void> {
+    await this.mfa.sendLoginEmailCode(body.challengeId);
+  }
+
+  // ── Réglages de la double authentification (utilisateur connecté) ──
+
+  @Get('mfa')
+  async mfaStatus(@CurrentAuth() auth: AuthContext) {
+    return { status: await this.mfa.status(auth.userId) };
+  }
+
+  @limit(10)
+  @Post('mfa/totp/setup')
+  @HttpCode(200)
+  async totpSetup(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaPasswordSchema)) body: z.output<typeof mfaPasswordSchema>,
+  ) {
+    return { setup: await this.mfa.startTotpSetup(auth.userId, body.password) };
+  }
+
+  @limit(10)
+  @Post('mfa/totp/enable')
+  @HttpCode(200)
+  totpEnable(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaCodeSchema)) body: z.output<typeof mfaCodeSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.mfa.enableTotp(auth.userId, body.code, meta);
+  }
+
+  @limit(10)
+  @Post('mfa/totp/disable')
+  @HttpCode(200)
+  async totpDisable(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaPasswordSchema)) body: z.output<typeof mfaPasswordSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { status: await this.mfa.disableTotp(auth.userId, body.password, meta) };
+  }
+
+  @limit(5)
+  @Post('mfa/email/setup')
+  @HttpCode(204)
+  async emailSetup(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaPasswordSchema)) body: z.output<typeof mfaPasswordSchema>,
+  ): Promise<void> {
+    await this.mfa.startEmailSetup(auth.userId, body.password);
+  }
+
+  @limit(10)
+  @Post('mfa/email/enable')
+  @HttpCode(200)
+  emailEnable(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaCodeSchema)) body: z.output<typeof mfaCodeSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.mfa.enableEmail(auth.userId, body.code, meta);
+  }
+
+  @limit(10)
+  @Post('mfa/email/disable')
+  @HttpCode(200)
+  async emailDisable(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaPasswordSchema)) body: z.output<typeof mfaPasswordSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { status: await this.mfa.disableEmail(auth.userId, body.password, meta) };
+  }
+
+  @limit(5)
+  @Post('mfa/recovery-codes')
+  @HttpCode(200)
+  async recoveryCodes(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(mfaPasswordSchema)) body: z.output<typeof mfaPasswordSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { recoveryCodes: await this.mfa.regenerateRecoveryCodes(auth.userId, body.password, meta) };
   }
 
   @Public()

@@ -40,7 +40,19 @@ model User {
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
+  // ── Double authentification ──
+  /// Secret TOTP chiffré (AES-256-GCM). Non nul uniquement une fois l'application confirmée.
+  totpSecretEnc     String?   @map("totp_secret_enc")
+  /// Secret proposé, en attente de confirmation par un premier code.
+  totpPendingEnc    String?   @map("totp_pending_enc")
+  totpEnabledAt     DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  /// Dernier pas de temps accepté : un même code ne sert jamais deux fois.
+  totpLastStep      BigInt?   @map("totp_last_step")
+  emailOtpEnabledAt DateTime? @map("email_otp_enabled_at") @db.Timestamptz(3)
+
   profile              UserProfile?
+  mfaChallenges        MfaChallenge[]
+  recoveryCodes        MfaRecoveryCode[]
   devices              Device[]
   sessions             UserSession[]
   verificationTokens   VerificationToken[]
@@ -97,6 +109,48 @@ model VerificationToken {
 
   @@index([userId, purpose])
   @@map("verification_tokens")
+}
+
+enum MfaChallengePurpose {
+  /// Deuxième étape d'une connexion (mot de passe déjà vérifié).
+  LOGIN
+  /// Activation du code par e-mail : prouve que l'adresse reçoit bien les codes.
+  ENABLE_EMAIL
+}
+
+/// Défi de double authentification, de courte durée. Les codes ne sont stockés que hachés.
+model MfaChallenge {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  userId             String              @map("user_id") @db.Uuid
+  purpose            MfaChallengePurpose
+  /// Appareil annoncé à la connexion : la session n'est créée qu'après le second facteur.
+  device             Json?
+  emailCodeHash      String?             @map("email_code_hash") @db.Char(64)
+  emailCodeExpiresAt DateTime?           @map("email_code_expires_at") @db.Timestamptz(3)
+  emailSentAt        DateTime?           @map("email_sent_at") @db.Timestamptz(3)
+  attempts           Int                 @default(0)
+  expiresAt          DateTime            @map("expires_at") @db.Timestamptz(3)
+  consumedAt         DateTime?           @map("consumed_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("mfa_challenges")
+}
+
+/// Codes de secours (usage unique), en cas de perte du téléphone ou de la boîte mail.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @unique @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
 }
 
 /// Installation de l'application. `installationId` est un UUID aléatoire généré à l'installation :

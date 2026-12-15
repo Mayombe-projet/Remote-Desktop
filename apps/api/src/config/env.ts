@@ -34,6 +34,13 @@ export const envSchema = z.object({
   AUTH_LOGIN_LOCK_SECONDS: z.coerce.number().int().positive().default(900),
   AUTH_EMAIL_TOKEN_TTL: z.coerce.number().int().positive().default(86_400),
   AUTH_RESET_TOKEN_TTL: z.coerce.number().int().positive().default(1_800),
+  /**
+   * Clé de chiffrement des secrets TOTP (32 caractères minimum). Facultative : à défaut, une clé est
+   * dérivée de JWT_REFRESH_SECRET — changer ce dernier rendrait alors les applications TOTP invalides.
+   */
+  MFA_ENCRYPTION_KEY: z.string().min(32, 'MFA_ENCRYPTION_KEY : 32 caractères minimum').optional(),
+  /** Nom affiché dans l'application d'authentification (Google Authenticator…). */
+  MFA_ISSUER: z.string().min(1).max(64).default('Bureau à Distance'),
   SMTP_HOST: z.string().min(1).default('localhost'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
   SMTP_SECURE: bool.default(false),

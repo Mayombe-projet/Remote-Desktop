@@ -17,6 +17,9 @@ import {
   SocketEvent,
   sessionSummarySchema,
   userSummarySchema,
+  mfaEnableResultSchema,
+  mfaStatusSchema,
+  totpSetupSchema,
 } from '@bureau/shared';
 import { z } from 'zod';
 import type { ApiGateway } from './auth/api-gateway';
@@ -80,6 +83,53 @@ export function createIpcHandlers({
     'auth:register': (input) => auth.register(input),
     'auth:login': ({ identifier, password }) => auth.login(identifier, password),
     'auth:restore': () => auth.restore(),
+    'auth:mfa-verify': ({ method, code }) => auth.verifyMfa(method, code),
+    'auth:mfa-send-email': () => auth.sendMfaEmail(),
+    'mfa:status': async () => {
+      const r = await gateway.request('GET', '/auth/mfa', z.object({ status: mfaStatusSchema }));
+      return r.ok ? { ok: true, data: r.data.status } : r;
+    },
+    'mfa:totp-setup': async (body) => {
+      const r = await gateway.request(
+        'POST',
+        '/auth/mfa/totp/setup',
+        z.object({ setup: totpSetupSchema }),
+        body,
+      );
+      return r.ok ? { ok: true, data: r.data.setup } : r;
+    },
+    'mfa:totp-enable': (body) =>
+      gateway.request('POST', '/auth/mfa/totp/enable', mfaEnableResultSchema, body),
+    'mfa:totp-disable': async (body) => {
+      const r = await gateway.request(
+        'POST',
+        '/auth/mfa/totp/disable',
+        z.object({ status: mfaStatusSchema }),
+        body,
+      );
+      return r.ok ? { ok: true, data: r.data.status } : r;
+    },
+    'mfa:email-setup': (body) => gateway.request('POST', '/auth/mfa/email/setup', nothing, body),
+    'mfa:email-enable': (body) =>
+      gateway.request('POST', '/auth/mfa/email/enable', mfaEnableResultSchema, body),
+    'mfa:email-disable': async (body) => {
+      const r = await gateway.request(
+        'POST',
+        '/auth/mfa/email/disable',
+        z.object({ status: mfaStatusSchema }),
+        body,
+      );
+      return r.ok ? { ok: true, data: r.data.status } : r;
+    },
+    'mfa:recovery-codes': async (body) => {
+      const r = await gateway.request(
+        'POST',
+        '/auth/mfa/recovery-codes',
+        z.object({ recoveryCodes: z.array(z.string()) }),
+        body,
+      );
+      return r.ok ? { ok: true, data: r.data.recoveryCodes } : r;
+    },
     'auth:logout': () => auth.logout(),
     'auth:forgot-password': ({ email }) => auth.forgotPassword(email),
     'auth:reset-password': ({ token, password }) => auth.resetPassword(token, password),

@@ -1,5 +1,6 @@
 export * from './errors.js';
 export * from './auth/schemas.js';
+export * from './auth/mfa.js';
 export * from './users/schemas.js';
 export * from './chat/schemas.js';
 export * from './files/schemas.js';

@@ -1,7 +1,9 @@
+import type { RendererMfaChallenge } from '@bureau/shared';
 import { type FormEvent, useState } from 'react';
 import { TextField } from '../../components/TextField';
 import { useAuth } from './AuthContext';
 import { AuthLayout } from './AuthLayout';
+import { MfaStep } from './MfaStep';
 
 export type AuthView = 'login' | 'register' | 'forgot';
 
@@ -11,6 +13,7 @@ export function LoginScreen({ onNavigate, notice }: { onNavigate(view: AuthView)
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [challenge, setChallenge] = useState<RendererMfaChallenge | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -20,9 +23,27 @@ export function LoginScreen({ onNavigate, notice }: { onNavigate(view: AuthView)
     }
     setPending(true);
     setError(null);
-    const err = await login(identifier.trim(), password).catch(() => ({ message: 'Erreur inattendue.' }));
+    const outcome = await login(identifier.trim(), password).catch(
+      () => ({ ok: false, error: { code: 'UNKNOWN', message: 'Erreur inattendue.' } }) as const,
+    );
     setPending(false);
-    if (err) setError(err.message);
+    if (outcome.ok === false) setError(outcome.error.message);
+    else if (outcome.ok === 'mfa') {
+      setPassword('');
+      setChallenge(outcome.challenge);
+    }
+  }
+
+  if (challenge) {
+    return (
+      <MfaStep
+        challenge={challenge}
+        onCancel={(message) => {
+          setChallenge(null);
+          setError(message ?? null);
+        }}
+      />
+    );
   }
 
   return (

@@ -22,6 +22,18 @@ const bridge: BureauBridge = {
     forgotPassword: (email) => invoke('auth:forgot-password', { email }),
     resetPassword: (token, password) => invoke('auth:reset-password', { token, password }),
     resendVerification: () => invoke('auth:resend-verification'),
+    verifyMfa: (method, code) => invoke('auth:mfa-verify', { method, code }),
+    sendMfaEmail: () => invoke('auth:mfa-send-email'),
+  },
+  mfa: {
+    status: () => invoke('mfa:status'),
+    totpSetup: (password) => invoke('mfa:totp-setup', { password }),
+    totpEnable: (code) => invoke('mfa:totp-enable', { code }),
+    totpDisable: (password) => invoke('mfa:totp-disable', { password }),
+    emailSetup: (password) => invoke('mfa:email-setup', { password }),
+    emailEnable: (code) => invoke('mfa:email-enable', { code }),
+    emailDisable: (password) => invoke('mfa:email-disable', { password }),
+    recoveryCodes: (password) => invoke('mfa:recovery-codes', { password }),
   },
   users: {
     getMe: () => invoke('users:get-me'),

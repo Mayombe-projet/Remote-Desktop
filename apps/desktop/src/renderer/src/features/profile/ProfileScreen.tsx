@@ -4,6 +4,7 @@ import { TextField } from '../../components/TextField';
 import { useAuth } from '../auth/AuthContext';
 import { apiErrors, type FieldErrors, zodFieldErrors } from '../auth/form-errors';
 import { AvatarEditor } from './AvatarEditor';
+import { SecuritySection } from './SecuritySection';
 
 const STATUS_LABELS: Record<PresenceStatus, string> = {
   AVAILABLE: 'Disponible',
@@ -148,6 +149,7 @@ export function ProfileScreen() {
           {pending ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       </form>
+      <SecuritySection emailVerified={profile.emailVerified} />
     </div>
   );
 }

@@ -7,6 +7,13 @@ import {
   sessionSummarySchema,
 } from '../auth/schemas.js';
 import {
+  mfaChallengeSchema,
+  mfaEnableResultSchema,
+  mfaMethodSchema,
+  mfaStatusSchema,
+  totpSetupSchema,
+} from '../auth/mfa.js';
+import {
   addMembersSchema,
   conversationDetailSchema,
   conversationEventSchema,
@@ -92,6 +99,17 @@ function result<T extends z.ZodType>(data: T) {
 export const rendererSessionSchema = z.object({ user: publicUserSchema });
 export type RendererSession = z.infer<typeof rendererSessionSchema>;
 
+/** Second facteur attendu. L'identifiant du défi reste dans le processus principal. */
+export const rendererMfaChallengeSchema = mfaChallengeSchema.omit({ challengeId: true });
+export type RendererMfaChallenge = z.infer<typeof rendererMfaChallengeSchema>;
+export const rendererLoginSchema = z.union([
+  rendererSessionSchema,
+  z.object({ mfa: rendererMfaChallengeSchema }),
+]);
+
+const passwordOnly = z.object({ password: z.string().min(1).max(128) });
+const codeOnly = z.object({ code: z.string().min(1).max(32) });
+
 const uuid = z.uuid();
 
 /**
@@ -138,8 +156,23 @@ export const ipcContract = {
   },
   'auth:login': {
     request: z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }),
+    response: result(rendererLoginSchema),
+  },
+  /** Seconde étape de la connexion en cours (défi conservé par le processus principal). */
+  'auth:mfa-verify': {
+    request: z.object({ method: mfaMethodSchema, code: z.string().min(1).max(32) }),
     response: result(rendererSessionSchema),
   },
+  'auth:mfa-send-email': { request: z.undefined(), response: result(z.null()) },
+  // ── Double authentification (réglages) ──
+  'mfa:status': { request: z.undefined(), response: result(mfaStatusSchema) },
+  'mfa:totp-setup': { request: passwordOnly, response: result(totpSetupSchema) },
+  'mfa:totp-enable': { request: codeOnly, response: result(mfaEnableResultSchema) },
+  'mfa:totp-disable': { request: passwordOnly, response: result(mfaStatusSchema) },
+  'mfa:email-setup': { request: passwordOnly, response: result(z.null()) },
+  'mfa:email-enable': { request: codeOnly, response: result(mfaEnableResultSchema) },
+  'mfa:email-disable': { request: passwordOnly, response: result(mfaStatusSchema) },
+  'mfa:recovery-codes': { request: passwordOnly, response: result(z.array(z.string())) },
   /** Restaure la session au démarrage à partir du refresh token chiffré (null si aucune). */
   'auth:restore': {
     request: z.undefined(),
