@@ -74,7 +74,7 @@ services:
       - --static-auth-secret=${TURN_STATIC_AUTH_SECRET:?TURN_STATIC_AUTH_SECRET manquant dans .env}
       - --realm=${TURN_REALM:-bureau.local}
       - --external-ip=${TURN_EXTERNAL_IP:-127.0.0.1}
-      - --allowed-peer-ip=172.29.0.10
+      - --allowed-peer-ip=10.229.0.10
     ports:
       - '3478:3478/udp'
       - '3478:3478/tcp'
@@ -86,7 +86,7 @@ services:
     # lui-même, jamais vers les autres conteneurs ni les réseaux privés (protection SSRF conservée).
     networks:
       turn:
-        ipv4_address: 172.29.0.10
+        ipv4_address: 10.229.0.10
 
   # Serveur SMTP de développement : capture les e-mails (UI : http://localhost:8025).
   mailpit:
@@ -106,4 +106,4 @@ networks:
   turn:
     ipam:
       config:
-        - subnet: 172.29.0.0/24
+        - subnet: 10.229.0.0/24
