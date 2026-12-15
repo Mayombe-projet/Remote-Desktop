@@ -16,16 +16,17 @@ describe('isMediaPermissionAllowed', () => {
 
   it('refuse toute autre origine, et toute autre permission', () => {
     expect(isMediaPermissionAllowed('media', 'https://evil.example/', trusted, ['video'])).toBe(false);
-    for (const p of [
-      'geolocation',
-      'notifications',
-      'clipboard-read',
-      'midi',
-      'openExternal',
-      'display-capture',
-    ]) {
+    for (const p of ['geolocation', 'notifications', 'clipboard-read', 'midi', 'openExternal']) {
       expect(isMediaPermissionAllowed(p, APP, trusted)).toBe(false);
     }
+  });
+
+  it("n'autorise la capture d'écran que si une source vient d'être choisie dans l'application", () => {
+    expect(isMediaPermissionAllowed('display-capture', APP, trusted)).toBe(false);
+    expect(isMediaPermissionAllowed('display-capture', APP, trusted, [], true)).toBe(true);
+    expect(isMediaPermissionAllowed('display-capture', 'https://evil.example/', trusted, [], true)).toBe(
+      false,
+    );
   });
 
   it('refuse un type de média inconnu', () => {
@@ -34,6 +35,20 @@ describe('isMediaPermissionAllowed', () => {
 });
 
 describe('ScreenChoice', () => {
+  it('signale un choix en attente sans le consommer, puis plus après usage ou expiration', () => {
+    let now = 0;
+    const c = new ScreenChoice(() => now);
+    expect(c.pending).toBe(false);
+    c.select('screen:0:0');
+    expect(c.pending).toBe(true);
+    expect(c.pending).toBe(true);
+    expect(c.consume()).toBe('screen:0:0');
+    expect(c.pending).toBe(false);
+    c.select('screen:0:0');
+    now = 16_000;
+    expect(c.pending).toBe(false);
+  });
+
   it('le choix de l’utilisateur ne sert qu’une fois', () => {
     const c = new ScreenChoice();
     c.select('screen:0:0');

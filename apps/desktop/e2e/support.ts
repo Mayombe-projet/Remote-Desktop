@@ -16,7 +16,10 @@ const appDir = join(__dirname, '..');
 export const API = process.env['MAIN_VITE_API_URL'] ?? 'http://localhost:3000/api/v1';
 const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://localhost:8025';
 export const PASSWORD = 'une phrase de passe solide';
-const FAKE_MEDIA = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+// Périphériques simulés, mais PAS d'acceptation automatique des autorisations
+// (--use-fake-ui-for-media-stream) : les autorisations passent par les vrais gestionnaires de
+// l'application, comme chez l'utilisateur. Cette option masquait le refus de la capture d'écran.
+const FAKE_MEDIA = ['--use-fake-device-for-media-stream'];
 const openApps: ElectronApplication[] = [];
 const dirs: string[] = [];
 

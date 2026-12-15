@@ -375,15 +375,28 @@ function hardenSession(): void {
   // Tout est refusé, sauf caméra et micro pour la fenêtre de l'application (appels).
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
     const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
-    callback(
-      isMediaPermissionAllowed(permission, details.requestingUrl ?? wc.getURL(), isTrustedSender, mediaTypes),
+    const url = details.requestingUrl ?? wc.getURL();
+    const allowed = isMediaPermissionAllowed(
+      permission,
+      url,
+      isTrustedSender,
+      mediaTypes,
+      screenChoice.pending,
     );
+    if (!allowed && (permission === 'media' || permission === 'display-capture')) {
+      diagnostic(
+        `autorisation « ${permission} » refusée (${mediaTypes.join('+') || 'sans type'}) pour ${url}`,
+      );
+    }
+    callback(allowed);
   });
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) =>
     isMediaPermissionAllowed(
       permission,
       requestingOrigin,
       (origin) => isTrustedSender(origin) || isTrustedOrigin(origin),
+      [],
+      screenChoice.pending,
     ),
   );
   // Partage d'écran : seule la source choisie par l'utilisateur dans le sélecteur est fournie.
