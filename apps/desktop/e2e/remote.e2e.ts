@@ -43,6 +43,11 @@ test('Scénario 7 : demande, consentement, contrôle, indicateur, vue seule, ref
   // Case contrôlée : l'état affiché suit la réponse du serveur.
   await mine.getByLabel('Autoriser les demandes de contrôle à distance').click();
   await expect(mine.getByLabel('Autoriser les demandes de contrôle à distance')).toBeChecked();
+  // … et seulement de la part de Bob, ajouté à ses personnes de confiance.
+  const trusted = A.page.getByTestId('trusted-people');
+  await trusted.getByRole('button', { name: 'Ajouter une personne' }).click();
+  await trusted.getByRole('button', { name: `Faire confiance à ${bob.fullName}` }).click();
+  await expect(trusted.getByRole('list', { name: 'Personnes de confiance' })).toContainText(bob.fullName);
 
   // ── 1. Vue et contrôle ──
   await answerConsent(A.app, 2);

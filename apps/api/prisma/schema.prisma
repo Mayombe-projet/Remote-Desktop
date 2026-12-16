@@ -70,6 +70,8 @@ model User {
   requestedRemote      RemoteSession[]            @relation("RemoteRequester")
   remoteParticipations RemoteSessionParticipant[]
   remoteEvents         RemoteSessionEvent[]
+  remoteTrustsGiven    RemoteTrust[]              @relation("RemoteTrustOwner")
+  remoteTrustsReceived RemoteTrust[]              @relation("RemoteTrustTrusted")
   auditLogs            AuditLog[]
 
   @@map("users")
@@ -610,4 +612,19 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+/// Personnes de confiance : seules elles (et le propriétaire lui-même) peuvent demander le contrôle
+/// des ordinateurs du propriétaire. Une conversation commune ne suffit pas.
+model RemoteTrust {
+  ownerId       String   @map("owner_id") @db.Uuid
+  trustedUserId String   @map("trusted_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner   User @relation("RemoteTrustOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  trusted User @relation("RemoteTrustTrusted", fields: [trustedUserId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, trustedUserId])
+  @@index([trustedUserId])
+  @@map("remote_trusts")
 }

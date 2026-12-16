@@ -43,6 +43,8 @@ export type AuditAction =
   | 'file.unshared'
   | 'file.link_created'
   | 'remote.requested'
+  | 'remote.trust_added'
+  | 'remote.trust_removed'
   | 'remote.accepted'
   | 'remote.rejected'
   | 'remote.terminated';

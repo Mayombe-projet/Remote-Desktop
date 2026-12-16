@@ -1,5 +1,5 @@
 /* ── Messagerie ──────────────────────────────────────────────────────────
- * Mes messages sont à l'encre de Prusse (la couleur de structure de l'application), ceux des
+ * Mes messages sont dans le vert forêt (la couleur de structure de l'application), ceux des
  * autres sur papier. Les suites d'un même auteur se serrent ; l'ambre « signal » marque ce qui est
  * nouveau (séparateur « Nouveaux messages », résultat de recherche courant).
  */
@@ -112,9 +112,9 @@
   cursor: pointer;
 }
 .chat__filter[aria-checked='true'] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ink-text);
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
+  color: var(--brand-fill-text);
 }
 .chat__filter:focus-visible {
   outline: 2px solid var(--accent);
@@ -178,7 +178,7 @@
   background: var(--surface);
   box-shadow:
     inset 3px 0 0 var(--ink),
-    0 1px 2px rgb(15 35 71 / 8%);
+    0 1px 2px rgb(43 26 16 / 8%);
 }
 .conv-item:focus-visible {
   outline: 2px solid var(--accent);
@@ -468,8 +468,8 @@
   padding: 6px 12px;
   border: 0;
   border-radius: 999px;
-  background: var(--ink);
-  color: var(--ink-text);
+  background: var(--brand-fill);
+  color: var(--brand-fill-text);
   font: inherit;
   font-size: var(--text-s);
   box-shadow: var(--shadow-pop);
@@ -487,8 +487,8 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: var(--ink);
-  color: var(--ink-text);
+  background: var(--brand-fill);
+  color: var(--brand-fill-text);
   font-size: var(--text-s);
   box-shadow: var(--shadow-pop);
 }
@@ -561,9 +561,9 @@
   border-top-left-radius: 5px;
 }
 .msg--mine .msg__bubble {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ink-text);
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
+  color: var(--brand-fill-text);
 }
 .msg--mine.msg--first .msg__bubble {
   border-top-right-radius: 5px;
@@ -654,7 +654,7 @@
 .msg--mine .msg__status--sent,
 .msg--mine .msg__status--delivered,
 .msg--mine .msg__status--pending {
-  color: var(--ink-muted);
+  color: color-mix(in srgb, var(--brand-fill-text) 62%, transparent);
 }
 .msg__status--read {
   color: #53bdeb;
@@ -741,7 +741,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
-  box-shadow: 0 1px 2px rgb(15 35 71 / 8%);
+  box-shadow: 0 1px 2px rgb(43 26 16 / 8%);
 }
 .reaction--mine {
   border-color: var(--accent);
@@ -896,8 +896,8 @@
   height: 36px;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--ink-text);
+  background: var(--brand-fill);
+  color: var(--brand-fill-text);
   cursor: pointer;
   transition: background var(--dur-fast) ease;
 }
@@ -922,7 +922,7 @@
   box-shadow: var(--shadow-pop);
 }
 .forward::backdrop {
-  background: rgb(10 19 36 / 45%);
+  background: rgb(6 20 13 / 45%);
 }
 .forward__head {
   display: flex;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
 import { useRendererEvents } from '../../hooks/useRendererEvents';
+import { TrustedPeople } from './TrustedPeople';
 
 const PLATFORM: Record<string, string> = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 
@@ -220,6 +221,8 @@ export function DevicesScreen() {
           ))}
         </ul>
       </section>
+
+      <TrustedPeople />
 
       <section aria-labelledby="sessions-title">
         <h2 id="sessions-title">Sessions ouvertes</h2>

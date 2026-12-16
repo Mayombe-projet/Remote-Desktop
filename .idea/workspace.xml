@@ -5,9 +5,31 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="8ca837fa-739f-4752-b28a-167aeb279735" name="Changes" comment="version amélioré: 16-12-2026">
-      <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/files/file-transfers.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/files/file-transfers.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.env.example" beforeDir="false" afterPath="$PROJECT_DIR$/.env.example" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/api/prisma/schema.prisma" beforeDir="false" afterPath="$PROJECT_DIR$/apps/api/prisma/schema.prisma" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/api/src/config/env.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/api/src/config/env.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/api/src/modules/auth/auth.service.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/api/src/modules/auth/auth.service.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/api/src/modules/auth/mfa.service.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/api/src/modules/auth/mfa.service.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/build/icon.png" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/build/icon.png" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/devices.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/devices.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/packaged.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/packaged.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/electron-builder.config.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/electron-builder.config.cjs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/package.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/calls.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/calls.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/index.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/App.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/App.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/Sidebar.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/Sidebar.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/SignalMark.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/SignalMark.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/auth/AuthLayout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/auth/AuthLayout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/auth/MfaStep.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/auth/MfaStep.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/profile/ProfileScreen.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/profile/ProfileScreen.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/chat.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/chat.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/dashboard.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/dashboard.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/files.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/files.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/global.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/global.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/infra/docker/.env.dokploy.example" beforeDir="false" afterPath="$PROJECT_DIR$/infra/docker/.env.dokploy.example" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/infra/docker/.env.prod.example" beforeDir="false" afterPath="$PROJECT_DIR$/infra/docker/.env.prod.example" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -222,7 +244,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797421273295</updated>
     </task>
-    <option name="localTasksCounter" value="11" />
+    <task id="LOCAL-00011" summary="version amélioré: 16-12-2026">
+      <option name="closed" value="true" />
+      <created>1797421733802</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1797421733802</updated>
+    </task>
+    <option name="localTasksCounter" value="12" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

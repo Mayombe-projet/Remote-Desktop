@@ -40,7 +40,13 @@ export interface RemoteHostDeps {
 }
 
 type EndReason =
-  'host_stopped' | 'controller_stopped' | 'expired' | 'request_expired' | 'device_offline' | 'revoked';
+  | 'host_stopped'
+  | 'controller_stopped'
+  | 'expired'
+  | 'request_expired'
+  | 'device_offline'
+  | 'revoked'
+  | 'trust_revoked';
 const END_REASONS: readonly string[] = [
   'host_stopped',
   'controller_stopped',
@@ -48,6 +54,7 @@ const END_REASONS: readonly string[] = [
   'request_expired',
   'device_offline',
   'revoked',
+  'trust_revoked',
 ];
 
 interface Hosting {

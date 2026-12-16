@@ -40,13 +40,13 @@ export const envSchema = z.object({
    */
   MFA_ENCRYPTION_KEY: z.string().min(32, 'MFA_ENCRYPTION_KEY : 32 caractères minimum').optional(),
   /** Nom affiché dans l'application d'authentification (Google Authenticator…). */
-  MFA_ISSUER: z.string().min(1).max(64).default('Bureau à Distance'),
+  MFA_ISSUER: z.string().min(1).max(64).default('Mosika-Desk'),
   SMTP_HOST: z.string().min(1).default('localhost'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
   SMTP_SECURE: bool.default(false),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
-  MAIL_FROM: z.string().min(3).default('Bureau à Distance <no-reply@bureau.local>'),
+  MAIL_FROM: z.string().min(3).default('Mosika-Desk <no-reply@bureau.local>'),
   S3_ENDPOINT: z.url(),
   /** Adresse des URLs présignées vue par les clients (défaut : S3_ENDPOINT). */
   S3_PUBLIC_ENDPOINT: z.url().optional(),

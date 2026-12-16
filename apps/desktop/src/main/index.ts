@@ -38,6 +38,16 @@ import { createInputController, type InputController } from './remote/input-cont
 import { type ConsentChoice, type IndicatorInfo, RemoteHost } from './remote/remote-host';
 import { type Updater, UpdateManager } from './updates/update-manager';
 
+/**
+ * Dossier des données locales (session chiffrée, réglages, identifiant d'installation) : il garde le
+ * nom d'avant le passage à « Mosika-Desk », sinon la mise à jour déconnecterait tout le monde et
+ * effacerait les réglages. Ignoré quand un dossier est imposé (`--user-data-dir`, tests).
+ */
+const LEGACY_DATA_DIR = 'Bureau à Distance';
+if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', join(app.getPath('appData'), LEGACY_DATA_DIR));
+}
+
 const IPC_CHANNEL = 'bureau:invoke';
 const EVENT_CHANNEL = 'bureau:event';
 const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
@@ -73,7 +83,7 @@ function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Bureau à Distance',
+    title: 'Mosika-Desk',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111318' : '#f6f7f9',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

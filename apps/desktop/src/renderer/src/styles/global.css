@@ -1,45 +1,53 @@
 /*
- * Bureau à Distance — système visuel.
- * Encre de Prusse pour la structure, brume froide pour le fond, ambre « signal » pour tout ce qui
- * est en direct (contrôle actif, attente), vert pour ce qui est confirmé.
+ * Mosika-Desk — système visuel.
+ * Vert forêt profond pour la structure, fond vert sauge (vert forêt nocturne en sombre), vert malachite (pierre du
+ * Katanga) pour les actions, ocre « signal » pour tout ce qui est en direct (contrôle actif,
+ * attente), vert feuille pour ce qui est confirmé, rouge latérite pour le danger.
  * Titres : Bahnschrift (signalétique, livrée avec Windows). Texte : Segoe UI Variable.
  */
 :root {
   color-scheme: light dark;
 
-  /* Palette */
-  --ink: #16315f;
-  --ink-strong: #0f2347;
-  --ink-text: #dce5f5;
-  --ink-muted: #93a6c8;
-  --ink-hover: #1f3d72;
-  --ink-active: #274a86;
+  /* Motif Kuba (chevrons, losanges, points ocre) pour les surfaces vertes. */
+  --kuba-motif: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'><g fill='none' stroke='%23f3e6c8' stroke-width='1.6' stroke-linejoin='miter'><path d='M0 12 8 4l8 8 8-8 8 8 8-8 8 8 8-8 8 8'/><path d='M0 60 8 52l8 8 8-8 8 8 8-8 8 8 8-8 8 8'/><path d='M32 22 42 32 32 42 22 32Z'/><path d='M32 27 37 32 32 37 27 32Z'/><path d='M0 22 10 32 0 42M64 22 54 32 64 42'/></g><g fill='%23e9a531'><circle cx='32' cy='32' r='1.4'/><circle cx='0' cy='32' r='1.4'/><circle cx='64' cy='32' r='1.4'/></g></svg>");
+  --kuba-motif-ink: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'><g fill='none' stroke='%230f3b2b' stroke-width='1.6' stroke-linejoin='miter'><path d='M0 12 8 4l8 8 8-8 8 8 8-8 8 8 8-8 8 8'/><path d='M0 60 8 52l8 8 8-8 8 8 8-8 8 8 8-8 8 8'/><path d='M32 22 42 32 32 42 22 32Z'/><path d='M32 27 37 32 32 37 27 32Z'/><path d='M0 22 10 32 0 42M64 22 54 32 64 42'/></g><g fill='%23e9a531'><circle cx='32' cy='32' r='1.4'/><circle cx='0' cy='32' r='1.4'/><circle cx='64' cy='32' r='1.4'/></g></svg>");
 
-  --bg: #eef1f5;
-  --surface: #ffffff;
-  --surface-2: #f6f8fb;
-  --border: #d9dfe8;
-  --border-strong: #b9c3d3;
-  --text: #14213d;
-  --muted: #56627a;
-  --accent: #2a55b8;
-  --accent-hover: #21479f;
-  --accent-soft: #e4ebf8;
+  /* Palette */
+  --ink: #0f3b2b;
+  --ink-strong: #0a2a1e;
+  --ink-text: #eef3e6;
+  --ink-muted: #a9c2a9;
+  --ink-hover: #17503b;
+  --ink-active: #1e634a;
+  /* Éléments pleins posés dans le contenu (mes bulles, filtre actif, bulles d'info). */
+  --brand-fill: var(--ink);
+  --brand-fill-text: var(--ink-text);
+
+  --bg: #e6efe7;
+  --surface: #f7fbf6;
+  --surface-2: #eef5ee;
+  --border: #cfdfd1;
+  --border-strong: #a9c3ae;
+  --text: #12291e;
+  --muted: #4a6455;
+  --accent: #127256;
+  --accent-hover: #0d5e46;
+  --accent-soft: #dcefe6;
   --on-accent: #ffffff;
-  --signal: #e59e1a;
-  --signal-text: #8a5a00;
-  --signal-soft: #fdf2dc;
-  --ok: #1f8a5b;
-  --ok-soft: #e1f3ea;
-  --danger: #c0392b;
-  --danger-soft: #fbe7e4;
+  --signal: #d9921a;
+  --signal-text: #85530a;
+  --signal-soft: #fbeed5;
+  --ok: #3a8a2c;
+  --ok-soft: #e4f1dc;
+  --danger: #b33a1c;
+  --danger-soft: #f8e2da;
 
   /* Scène vidéo (appels, bureau distant) : toujours sombre */
-  --stage: #0a1324;
-  --stage-2: #15213a;
-  --stage-3: #22304d;
-  --stage-text: #e7edf7;
-  --stage-muted: #9fb0cc;
+  --stage: #08180f;
+  --stage-2: #0f2619;
+  --stage-3: #183726;
+  --stage-text: #eef3e6;
+  --stage-muted: #a3bba5;
 
   /* Typographie */
   --font-display: 'Bahnschrift', 'DIN Alternate', 'Segoe UI Variable Display', system-ui, sans-serif;
@@ -55,7 +63,7 @@
   --radius-s: 6px;
   --radius: 8px;
   --radius-l: 14px;
-  --shadow-pop: 0 12px 32px -12px rgb(15 35 71 / 35%), 0 2px 6px rgb(15 35 71 / 8%);
+  --shadow-pop: 0 12px 32px -12px rgb(10 42 30 / 35%), 0 2px 6px rgb(10 42 30 / 8%);
 
   /* Mouvement */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -72,31 +80,35 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink: #0a1220;
-    --ink-strong: #060c17;
-    --ink-text: #d6e0f2;
-    --ink-muted: #7f92b4;
-    --ink-hover: #132038;
-    --ink-active: #1b2c4d;
+    /* Sombre : contenu anthracite neutre ; la barre latérale et le panneau d'accès gardent le vert
+       forêt de la marque, comme en clair. */
+    --ink: #0f3b2b;
+    --ink-strong: #0a2a1e;
+    --ink-text: #eef3e6;
+    --ink-muted: #a9c2a9;
+    --ink-hover: #17503b;
+    --ink-active: #1e634a;
 
-    --bg: #0d1628;
-    --surface: #142037;
-    --surface-2: #192741;
-    --border: #24355a;
-    --border-strong: #34497a;
-    --text: #e6ecf5;
-    --muted: #9aabc8;
-    --accent: #8db0ff;
-    --accent-hover: #a9c3ff;
-    --accent-soft: #1c2d52;
-    --on-accent: #0b1730;
-    --signal: #f2b544;
-    --signal-text: #f6c96e;
-    --signal-soft: #3a2d12;
-    --ok: #4cc28c;
-    --ok-soft: #12342a;
-    --danger: #ff8a7a;
-    --danger-soft: #3d1c1c;
+    --bg: #1c1c1c;
+    --surface: #242424;
+    --surface-2: #2a2a2a;
+    --border: #353535;
+    --border-strong: #4a4a4a;
+    --text: #ececec;
+    --muted: #a3a3a3;
+    --brand-fill: #2b6a51;
+    --brand-fill-text: #f2f8f4;
+    --accent: #5cc79a;
+    --accent-hover: #7fd6b0;
+    --accent-soft: #173a2c;
+    --on-accent: #0b1f16;
+    --signal: #f0ac3c;
+    --signal-text: #f5c26a;
+    --signal-soft: #3a2a12;
+    --ok: #7ccf63;
+    --ok-soft: #1f3317;
+    --danger: #f2876b;
+    --danger-soft: #3e1d14;
     --shadow-pop: 0 14px 36px -12px rgb(0 0 0 / 60%), 0 2px 6px rgb(0 0 0 / 30%);
   }
 }
@@ -154,12 +166,11 @@ h3 {
 .sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 2px 10px 22px;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 600;
+  gap: 11px;
+  margin: 0 0 14px;
+  padding: 4px 10px 16px;
   color: #ffffff;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
 }
 
 .sidebar__list {
@@ -287,24 +298,27 @@ h3 {
   color: #3a2700;
 }
 .avatar--blue {
-  background: #8db0ff;
-  color: #0b1f4d;
+  /* Indigo des pagnes adire. */
+  background: #a9b4e8;
+  color: #1b2056;
 }
 .avatar--green {
-  background: #6fd3a4;
-  color: #073823;
+  /* Malachite. */
+  background: #7fd1ad;
+  color: #08382a;
 }
 .avatar--rose {
-  background: #f5a3b5;
-  color: #4a0f1f;
+  /* Latérite. */
+  background: #f0a58a;
+  color: #4a1a0b;
 }
 .avatar--violet {
-  background: #c3a8ff;
-  color: #2a1260;
+  background: #d6b3e8;
+  color: #3a1450;
 }
 .avatar--teal {
-  background: #7dd6d9;
-  color: #08393b;
+  background: #e3cfa6;
+  color: #3d2a0c;
 }
 
 .sidebar__user {
@@ -649,7 +663,7 @@ h3 {
 }
 
 .auth__art-lines {
-  stroke: rgb(220 229 245 / 35%);
+  stroke: rgb(243 230 211 / 35%);
 }
 
 .auth__art-cursor {
@@ -926,31 +940,79 @@ h3 {
   animation: ping 2.4s var(--ease-out) infinite;
 }
 
-/* ── Marque « fil de signal » ────────────────────────────────────────── */
+/* ── Marque Mosika-Desk ───────────────────────────────────────────────── */
 .signal-mark {
   flex: none;
-  color: currentColor;
 }
-
-.signal-mark__screen {
-  stroke: currentColor;
-  stroke-width: 2.5;
+.signal-mark {
+  --mark-tile: #0f3b2b;
+  --mark-edge: rgb(255 255 255 / 0.22);
+  --mark-tree: #eef3e6;
+  --mark-ground: #5cc79a;
+}
+/* Sur les surfaces vertes (barre latérale, écran d'accès), tuile raphia et baobab vert forêt. */
+.sidebar .signal-mark,
+.auth__story .signal-mark {
+  --mark-tile: #f4ecd9;
+  --mark-edge: transparent;
+  --mark-tree: #0f3b2b;
+  --mark-ground: #127256;
+}
+.signal-mark__tile {
+  fill: var(--mark-tile);
+  stroke: var(--mark-edge);
+  stroke-width: 1;
+}
+.signal-mark__trunk,
+.signal-mark__branch {
+  stroke: var(--mark-tree);
   stroke-linecap: round;
 }
-
-.signal-mark__wire {
-  stroke: var(--signal);
-  stroke-width: 2.5;
+.signal-mark__trunk {
+  stroke-width: 1.8;
+}
+.signal-mark__branch {
+  stroke-width: 1.4;
+}
+.signal-mark__node {
+  fill: #e9a531;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.signal-mark__ground {
+  stroke: var(--mark-ground);
+  stroke-width: 1.8;
   stroke-linecap: round;
 }
-
-.signal-mark__pulse {
-  fill: var(--signal);
-  opacity: 0;
+/* En direct : les points s'allument tour à tour, comme un signal qui circule dans les branches. */
+.signal-mark--live .signal-mark__node {
+  animation: mark-beat 2s var(--ease-in-out) infinite;
 }
-
-.signal-mark--live .signal-mark__pulse {
-  animation: pulse-travel-mark 2.2s var(--ease-in-out) infinite;
+.signal-mark--live .signal-mark__node:nth-of-type(2) {
+  animation-delay: 0.25s;
+}
+.signal-mark--live .signal-mark__node:nth-of-type(3) {
+  animation-delay: 0.5s;
+}
+.signal-mark--live .signal-mark__node:nth-of-type(4) {
+  animation-delay: 0.75s;
+}
+@keyframes mark-beat {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.35);
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-mark--live .signal-mark__node {
+    animation: none;
+  }
 }
 
 /* ── Vérification de l'e-mail ────────────────────────────────────────── */
@@ -1118,21 +1180,6 @@ h3 {
   }
 }
 
-@keyframes pulse-travel-mark {
-  0% {
-    transform: translateX(-7px);
-    opacity: 0;
-  }
-  20%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(7px);
-    opacity: 0;
-  }
-}
-
 @keyframes cursor-drift {
   0%,
   100% {
@@ -1276,7 +1323,7 @@ h3 {
 }
 
 .confirm::backdrop {
-  background: rgb(10 19 36 / 55%);
+  background: rgb(6 20 13 / 55%);
   animation: fade var(--dur) var(--ease-out);
 }
 
@@ -1395,7 +1442,7 @@ h3 {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  box-shadow: 0 0 0 999px rgb(10 19 36 / 60%);
+  box-shadow: 0 0 0 999px rgb(6 20 13 / 60%);
   outline: 2px solid rgb(255 255 255 / 85%);
   outline-offset: -2px;
   pointer-events: none;
@@ -1910,7 +1957,7 @@ h3 {
   grid-template-columns: 200px minmax(0, 640px);
   gap: 32px;
   align-items: start;
-  margin-top: 8px;
+  margin-top: 24px;
 }
 .settings__nav {
   position: sticky;
@@ -2073,7 +2120,7 @@ h3 {
 .segmented__item--on {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(15 35 71 / 14%);
+  box-shadow: 0 1px 2px rgb(43 26 16 / 14%);
 }
 .segmented__item:has(input:focus-visible) {
   outline: 2px solid var(--accent);
@@ -2120,4 +2167,297 @@ h3 {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Motif Kuba en fond des surfaces vertes : présent mais discret, le texte reste au premier plan. */
+.auth__story,
+.sidebar {
+  position: relative;
+  isolation: isolate;
+}
+.auth__story::before,
+.sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--kuba-motif);
+  background-size: 64px 64px;
+  opacity: 0.09;
+}
+/* Derrière le formulaire d'accès : le même motif, à peine perceptible. */
+.auth__panel {
+  position: relative;
+  isolation: isolate;
+}
+.auth__panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--kuba-motif-ink);
+  background-size: 64px 64px;
+  opacity: 0.06;
+  mask-image: radial-gradient(ellipse at center, transparent 35%, #000 90%);
+}
+@media (prefers-color-scheme: dark) {
+  .auth__panel::before {
+    background-image: var(--kuba-motif);
+    opacity: 0.05;
+  }
+}
+.sidebar::before {
+  opacity: 0.06;
+  /* Le haut reste uni pour que le logo ressorte ; le motif apparaît sous la marque et s'efface
+     vers le profil. */
+  mask-image: linear-gradient(to bottom, transparent 0 62px, #000 120px, transparent 88%);
+}
+.auth__story::before {
+  mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, rgb(0 0 0 / 0.35) 100%);
+}
+
+/* ── Nom « Mosika-Desk » ─────────────────────────────────────────────── */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  line-height: 1;
+  white-space: nowrap;
+}
+.wordmark__main {
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.wordmark__sep {
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: var(--signal);
+  border-radius: 1.5px;
+  flex: none;
+}
+.wordmark__sub {
+  font-size: 1.22rem;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  opacity: 0.82;
+}
+.wordmark--large .wordmark__main,
+.wordmark--large .wordmark__sub {
+  font-size: 1.55rem;
+}
+.wordmark--large .wordmark__sep {
+  width: 9px;
+  height: 9px;
+}
+.splash__brand {
+  margin-top: 6px;
+  color: var(--text);
+}
+
+/* ── Statut de présence : quatre choix visibles d'un coup d'œil ──────── */
+.presence-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.presence-picker legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: var(--text-s);
+}
+.presence-picker__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.presence-option {
+  --tone: var(--ok);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.presence-option--busy {
+  --tone: var(--danger);
+}
+.presence-option--away {
+  --tone: var(--signal);
+}
+.presence-option--invisible {
+  --tone: var(--muted);
+}
+.presence-option:hover {
+  border-color: var(--border-strong);
+}
+.presence-option:has(input:checked) {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--tone);
+}
+.presence-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Le bouton radio natif reste (clavier, lecteurs d'écran) : invisible, il couvre toute la carte. */
+.presence-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.presence-option__dot {
+  flex: none;
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+/* Occupé : un trait blanc (sens interdit) ; Absent : une lune ; Invisible : un cercle vide. */
+.presence-option--busy .presence-option__dot::after {
+  content: '';
+  position: absolute;
+  inset: 6px 3px;
+  border-radius: 1px;
+  background: var(--surface);
+}
+.presence-option--away .presence-option__dot::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.presence-option--away:has(input:checked) .presence-option__dot::after {
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+}
+.presence-option--invisible .presence-option__dot {
+  background: transparent;
+  border: 3px solid var(--tone);
+}
+.presence-option__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.presence-option__label {
+  font-weight: 600;
+}
+.presence-option__detail {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* ── Personnes de confiance (contrôle à distance) ─────────────────────── */
+.trusted {
+  display: grid;
+  gap: 14px;
+}
+.trusted__head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.trusted__head h2 {
+  margin: 0 0 4px;
+}
+.trusted__head p {
+  margin: 0;
+  max-width: 62ch;
+}
+.trusted__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.trusted__empty {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.trusted__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.trusted__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+}
+.trusted__person + .trusted__person {
+  border-top: 1px solid var(--border);
+}
+.trusted__who {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.trusted__who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trusted__who .muted {
+  font-size: var(--text-xs);
+}
+.trusted__add {
+  justify-self: start;
+}
+.trusted__picker {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.trusted__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.trusted__search input {
+  flex: 1;
+  min-width: 0;
+}
+.trusted__hint {
+  margin: 0;
+}
+.trusted__picker .trusted__list {
+  max-height: 260px;
+  overflow-y: auto;
 }

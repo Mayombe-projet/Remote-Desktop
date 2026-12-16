@@ -59,16 +59,16 @@
   outline-offset: 2px;
 }
 .dash__action--main {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ink-text);
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
+  color: var(--brand-fill-text);
 }
 .dash__action--main svg {
   color: var(--signal);
 }
 .dash__action--main:hover {
-  background: var(--ink-hover);
-  border-color: var(--ink-hover);
+  background: color-mix(in srgb, var(--brand-fill) 88%, #fff);
+  border-color: color-mix(in srgb, var(--brand-fill) 88%, #fff);
 }
 .dash__action kbd {
   margin-left: auto;
@@ -422,7 +422,7 @@ div.dash__empty p {
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--kind, #64748b) 10%, var(--surface-2));
+  background: color-mix(in srgb, var(--kind, #5f7366) 10%, var(--surface-2));
   transition: border-color 120ms ease;
 }
 .dash-file:hover .dash-file__preview {
@@ -453,7 +453,7 @@ div.dash__empty p {
   white-space: pre-wrap;
   word-break: break-word;
   background: #fff;
-  color: #2b3547;
+  color: #12291e;
 }
 .dash-file__sheet {
   width: 40px;
@@ -462,7 +462,7 @@ div.dash__empty p {
   place-items: end center;
   padding-bottom: 7px;
   border-radius: 4px 13px 4px 4px;
-  background: var(--kind, #64748b) linear-gradient(225deg, rgb(255 255 255 / 0.45) 0 10px, transparent 10px);
+  background: var(--kind, #5f7366) linear-gradient(225deg, rgb(255 255 255 / 0.45) 0 10px, transparent 10px);
   color: #fff;
   font: 700 0.66rem/1 var(--font-display);
 }

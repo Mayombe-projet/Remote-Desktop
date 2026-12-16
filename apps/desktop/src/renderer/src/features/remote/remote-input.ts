@@ -108,6 +108,8 @@ export function endReasonLabel(reason: string | null): string {
       return 'L’ordinateur s’est déconnecté.';
     case 'revoked':
       return 'Le contrôle à distance a été désactivé sur cet appareil.';
+    case 'trust_revoked':
+      return 'Le propriétaire vous a retiré de ses personnes de confiance.';
     default:
       return 'La session est terminée.';
   }

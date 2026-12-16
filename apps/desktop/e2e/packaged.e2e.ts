@@ -19,7 +19,7 @@ const version = (
   JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as { version: string }
 ).version;
 const unpacked = join(__dirname, '..', 'release', version, 'win-unpacked');
-const exe = join(unpacked, 'Bureau à Distance.exe');
+const exe = join(unpacked, 'Mosika-Desk.exe');
 const asar = join(unpacked, 'resources', 'app.asar');
 const mode = process.env['BUREAU_E2E_PACKAGED'];
 

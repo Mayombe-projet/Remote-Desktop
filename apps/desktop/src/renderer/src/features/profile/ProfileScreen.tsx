@@ -6,12 +6,13 @@ import { apiErrors, type FieldErrors, zodFieldErrors } from '../auth/form-errors
 import { AvatarEditor } from './AvatarEditor';
 import { SecuritySection } from './SecuritySection';
 
-const STATUS_LABELS: Record<PresenceStatus, string> = {
-  AVAILABLE: 'Disponible',
-  BUSY: 'Occupé',
-  AWAY: 'Absent',
-  INVISIBLE: 'Invisible (apparaître hors ligne)',
-};
+/** Les quatre statuts, avec leur effet concret pour les autres. */
+const STATUSES: { value: PresenceStatus; label: string; detail: string }[] = [
+  { value: 'AVAILABLE', label: 'Disponible', detail: 'Vos contacts vous voient en ligne.' },
+  { value: 'BUSY', label: 'Occupé', detail: 'Visible, mais signalé comme indisponible.' },
+  { value: 'AWAY', label: 'Absent', detail: 'Vous êtes loin de votre poste.' },
+  { value: 'INVISIBLE', label: 'Invisible', detail: 'Vous apparaissez hors ligne.' },
+];
 
 export function ProfileScreen() {
   const { setUser, state: authState } = useAuth();
@@ -123,20 +124,27 @@ export function ProfileScreen() {
           error={errors['statusMessage']}
           hint="Visible par les personnes avec qui vous échangez."
         />
-        <div className="text-field">
-          <label htmlFor="presence-status">Statut de présence</label>
-          <select
-            id="presence-status"
-            value={form.presenceStatus}
-            onChange={(e) => setForm((f) => ({ ...f, presenceStatus: e.target.value as PresenceStatus }))}
-          >
-            {(Object.keys(STATUS_LABELS) as PresenceStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
+        <fieldset className="presence-picker">
+          <legend>Statut de présence</legend>
+          <div className="presence-picker__options">
+            {STATUSES.map((st) => (
+              <label key={st.value} className={`presence-option presence-option--${st.value.toLowerCase()}`}>
+                <input
+                  type="radio"
+                  name="presenceStatus"
+                  value={st.value}
+                  checked={form.presenceStatus === st.value}
+                  onChange={() => setForm((f) => ({ ...f, presenceStatus: st.value }))}
+                />
+                <span className="presence-option__dot" aria-hidden="true" />
+                <span className="presence-option__text">
+                  <span className="presence-option__label">{st.label}</span>
+                  <span className="presence-option__detail">{st.detail}</span>
+                </span>
+              </label>
             ))}
-          </select>
-        </div>
+          </div>
+        </fieldset>
         {message && (
           <p
             className={message.kind === 'ok' ? 'notice' : 'form__error'}

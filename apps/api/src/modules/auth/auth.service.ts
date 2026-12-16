@@ -406,7 +406,7 @@ export class AuthService {
       to: email,
       subject: 'Réinitialisation de votre mot de passe',
       text:
-        `Une réinitialisation du mot de passe de votre compte Bureau à Distance a été demandée.\n\n` +
+        `Une réinitialisation du mot de passe de votre compte Mosika-Desk a été demandée.\n\n` +
         `Code de réinitialisation (valable ${minutes} minutes) :\n\n${token}\n\n` +
         `Saisissez-le dans l'application. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`,
     });
@@ -476,7 +476,7 @@ export class AuthService {
     await this.mailer.send({
       to: email,
       subject: 'Confirmez votre adresse e-mail',
-      text: `Bienvenue sur Bureau à Distance.\n\nConfirmez votre adresse e-mail en ouvrant ce lien :\n${link}\n`,
+      text: `Bienvenue sur Mosika-Desk.\n\nConfirmez votre adresse e-mail en ouvrant ce lien :\n${link}\n`,
     });
   }
 

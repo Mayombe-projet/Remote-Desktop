@@ -73,7 +73,7 @@ test('Profil, appareils et révocation à distance', async () => {
   await page.getByRole('button', { name: 'Profil' }).click();
   await page.getByLabel('Nom complet').fill('Bob Martin');
   await page.getByLabel('Message de statut').fill('En réunion jusqu’à 15 h');
-  await page.getByLabel('Statut de présence').selectOption('BUSY');
+  await page.getByRole('radio', { name: /^Occupé/ }).check();
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Profil enregistré.' })).toBeVisible();
   await expect(page.getByTestId('current-user')).toContainText('Bob Martin');

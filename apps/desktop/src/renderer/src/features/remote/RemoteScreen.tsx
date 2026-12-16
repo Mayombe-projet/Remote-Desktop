@@ -149,8 +149,8 @@ export function RemoteScreen() {
         <h2 id="remote-devices-title">Ordinateurs disponibles</h2>
         {others.length === 0 ? (
           <p className="muted">
-            Aucun ordinateur disponible. Le propriétaire doit être connecté et avoir activé « Autoriser le
-            contrôle à distance » dans ses appareils.
+            Aucun ordinateur disponible. Le propriétaire doit vous avoir ajouté à ses personnes de confiance,
+            être connecté et avoir activé « Autoriser le contrôle à distance » dans ses appareils.
           </p>
         ) : (
           <ul className="cards">

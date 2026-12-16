@@ -1,5 +1,16 @@
 import { acceptRemoteSchema, requestRemoteSchema } from '@bureau/shared';
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { z } from 'zod';
 import { type RequestMeta, ReqMeta } from '../../common/request-meta';
@@ -34,6 +45,31 @@ export class RemoteSessionsController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return { session: await this.remote.request(auth, body.deviceId, meta) };
+  }
+
+  /** Personnes autorisées à demander le contrôle de mes ordinateurs. */
+  @Get('trusted')
+  async trusted(@CurrentAuth() auth: AuthContext) {
+    return { people: await this.remote.trusted(auth.userId) };
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Put('trusted/:userId')
+  async trust(
+    @CurrentAuth() auth: AuthContext,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { people: await this.remote.trust(auth, userId, meta) };
+  }
+
+  @Delete('trusted/:userId')
+  async untrust(
+    @CurrentAuth() auth: AuthContext,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { people: await this.remote.untrust(auth, userId, meta) };
   }
 
   @Get(':sessionId')

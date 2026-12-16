@@ -97,7 +97,22 @@ export const remoteTerminatedEventSchema = z.object({
     'request_expired',
     'device_offline',
     'revoked',
+    'trust_revoked',
   ]),
 });
 /** À l'hôte : le contrôleur est prêt (identifiant de pair à appeler). */
 export const remoteControllerReadyEventSchema = z.object({ sessionId: uuid, peerId: z.string() });
+
+/**
+ * Personne de confiance : autorisée à DEMANDER le contrôle des ordinateurs de l'utilisateur (chaque
+ * demande reste soumise à son accord). Partager une conversation ne suffit pas.
+ */
+export const trustedPersonSchema = z.object({
+  id: uuid,
+  username: z.string(),
+  fullName: z.string(),
+  avatarId: uuid.nullable(),
+  addedAt: z.string(),
+});
+export type TrustedPerson = z.infer<typeof trustedPersonSchema>;
+export const MAX_TRUSTED_PEOPLE = 50;

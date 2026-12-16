@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SignalMark } from '../../components/SignalMark';
+import { Wordmark } from '../../components/Wordmark';
 
 /**
  * Écrans d'accès : à gauche, la promesse du produit (le contrôle à distance n'a lieu qu'avec
@@ -18,8 +19,8 @@ export function AuthLayout({
     <main className="auth">
       <aside className="auth__story" aria-hidden="true">
         <p className="auth__wordmark">
-          <SignalMark size={22} />
-          Bureau à Distance
+          <SignalMark size={30} />
+          <Wordmark className="wordmark--large" />
         </p>
         <div className="auth__scene">
           <svg viewBox="0 0 360 200" className="auth__art" focusable="false">
@@ -51,7 +52,7 @@ export function AuthLayout({
       </aside>
       <section className="auth__panel" aria-labelledby="auth-title">
         <div className="auth__card">
-          <p className="auth__brand">Bureau à Distance</p>
+          <p className="auth__brand">Mosika-Desk</p>
           <h1 id="auth-title">{title}</h1>
           {subtitle && <p className="muted">{subtitle}</p>}
           {children}

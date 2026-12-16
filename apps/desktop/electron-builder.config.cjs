@@ -12,9 +12,11 @@ const publisherName = process.env.WIN_PUBLISHER_NAME?.trim();
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
+  // Identifiant conservé depuis « Bureau à Distance » : une installation existante est mise à jour sur
+  // place (même entrée de désinstallation, mêmes notifications Windows) au lieu d'être doublée.
   appId: 'com.bureau-a-distance.desktop',
-  productName: 'Bureau à Distance',
-  copyright: 'Bureau à Distance',
+  productName: 'Mosika-Desk',
+  copyright: 'Mosika-Desk',
   directories: { output: 'release/${version}', buildResources: 'build' },
   // Code compilé uniquement ; les dépendances d'exécution sont ajoutées par electron-builder.
   files: [
@@ -31,7 +33,7 @@ module.exports = {
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
     icon: 'build/icon.png',
-    artifactName: 'Bureau-a-Distance-Setup-${version}.${ext}',
+    artifactName: 'Mosika-Desk-Setup-${version}.${ext}',
     ...(publisherName ? { signtoolOptions: { publisherName: [publisherName] } } : {}),
   },
   nsis: {
@@ -41,7 +43,7 @@ module.exports = {
     // Les données locales (session chiffrée, préférences, identifiant d'installation) sont conservées :
     // une réinstallation ou une mise à jour ne déconnecte pas l'utilisateur et garde ses réglages.
     deleteAppDataOnUninstall: false,
-    shortcutName: 'Bureau à Distance',
+    shortcutName: 'Mosika-Desk',
   },
   publish: process.env.MAIN_VITE_UPDATE_URL
     ? [{ provider: 'generic', url: process.env.MAIN_VITE_UPDATE_URL }]

@@ -404,8 +404,8 @@ export class MfaService {
         reason === 'login' ? `${code} : votre code de connexion` : `${code} : activez le code par e-mail`,
       text:
         (reason === 'login'
-          ? 'Une connexion à votre compte Bureau à Distance attend votre confirmation.\n\n'
-          : 'Vous activez la vérification en deux étapes par e-mail sur Bureau à Distance.\n\n') +
+          ? 'Une connexion à votre compte Mosika-Desk attend votre confirmation.\n\n'
+          : 'Vous activez la vérification en deux étapes par e-mail sur Mosika-Desk.\n\n') +
         `Code (valable ${minutes} minutes) : ${code}\n\n` +
         (reason === 'login'
           ? "Si vous n'êtes pas à l'origine de cette connexion, changez votre mot de passe : il est connu de quelqu'un d'autre."

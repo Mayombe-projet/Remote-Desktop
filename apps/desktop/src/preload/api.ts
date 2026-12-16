@@ -145,6 +145,10 @@ export interface BureauBridge {
     join(sessionId: string): Promise<IpcResponse<'remote:join'>>;
     terminate(sessionId: string): Promise<IpcResponse<'remote:terminate'>>;
     get(sessionId: string): Promise<IpcResponse<'remote:get'>>;
+    /** Personnes autorisées à demander le contrôle de mes ordinateurs. */
+    trusted(): Promise<IpcResponse<'remote:trusted'>>;
+    trust(userId: string): Promise<IpcResponse<'remote:trust'>>;
+    untrust(userId: string): Promise<IpcResponse<'remote:untrust'>>;
     /** Ordinateur contrôlé : message reçu du contrôleur, validé par le processus principal. */
     hostInput(sessionId: string, message: string): Promise<IpcResponse<'remote:host-input'>>;
     hostStop(): Promise<IpcResponse<'remote:host-stop'>>;

@@ -165,7 +165,7 @@
 /* Pièces jointes dans les messages : aperçu en haut, fiche du fichier en bas. */
 .attachment,
 .file-card {
-  --kind: #64748b;
+  --kind: #5f7366;
 }
 .attachment {
   margin-top: 6px;
@@ -179,10 +179,10 @@
   --kind: #d93f33;
 }
 .attachment--word {
-  --kind: #2f6fd6;
+  --kind: #3049a8;
 }
 .attachment--sheet {
-  --kind: #1f8a5b;
+  --kind: #3a8a2c;
 }
 .attachment--slides {
   --kind: #d9731f;
@@ -197,10 +197,10 @@
   --kind: #c2407a;
 }
 .attachment--image {
-  --kind: #1d8fa8;
+  --kind: #127256;
 }
 .attachment--text {
-  --kind: #56627a;
+  --kind: #4a6455;
 }
 
 .attachment__preview {
@@ -276,7 +276,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   background: #fff;
-  color: #2b3547;
+  color: #12291e;
   border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
@@ -368,14 +368,14 @@
   display: none;
 }
 .lightbox::backdrop {
-  background: rgb(6 12 24 / 0.88);
+  background: rgb(6 20 13 / 0.9);
 }
 .lightbox__bar {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 14px 18px;
-  color: #e7edf7;
+  color: #f4eadb;
 }
 .lightbox__name {
   flex: 1;
@@ -540,7 +540,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   background: #fff;
-  color: #2b3547;
+  color: #12291e;
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
 .file-card__loading {

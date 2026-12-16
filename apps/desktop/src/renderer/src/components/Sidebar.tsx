@@ -7,6 +7,7 @@ import { useRealtimeStatus } from '../hooks/useRendererEvents';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
 import { SignalMark } from './SignalMark';
+import { Wordmark } from './Wordmark';
 import { Avatar } from './Avatar';
 
 interface SidebarProps {
@@ -25,8 +26,8 @@ export function Sidebar({ active, onSelect, user }: SidebarProps) {
   return (
     <nav className="sidebar" aria-label="Navigation principale">
       <div className="sidebar__brand">
-        <SignalMark size={18} live={connected} />
-        <span>Bureau à Distance</span>
+        <SignalMark size={24} live={connected} />
+        <Wordmark />
       </div>
       <ul className="sidebar__list">
         {sections.map((s) => (

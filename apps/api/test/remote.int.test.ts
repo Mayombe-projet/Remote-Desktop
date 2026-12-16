@@ -35,8 +35,13 @@ type Payload = Record<string, any>; // eslint-disable-line @typescript-eslint/no
 const named = (events: { name: string; payload: unknown }[], name: string) =>
   events.filter((e) => e.name === name).map((e) => e.payload as Payload);
 
-/** Alice (hôte, contrôle à distance activé depuis son PC, en ligne) et Bob (contact). */
-async function setup() {
+const trust = (owner: LoggedIn, userId: string) =>
+  http().put(`/api/v1/remote-sessions/trusted/${userId}`).set(bearer(owner.accessToken));
+const untrust = (owner: LoggedIn, userId: string) =>
+  http().delete(`/api/v1/remote-sessions/trusted/${userId}`).set(bearer(owner.accessToken));
+
+/** Alice (hôte, contrôle à distance activé depuis son PC, en ligne) et Bob (contact de confiance). */
+async function setup({ trusted = true }: { trusted?: boolean } = {}) {
   const alice = await registerAndLogin(t, 'alice', { verified: true });
   const bob = await registerAndLogin(t, 'bob');
   await http()
@@ -48,6 +53,7 @@ async function setup() {
     .post('/api/v1/conversations')
     .set(bearer(alice.accessToken))
     .send({ type: 'DIRECT', userId: bob.userId });
+  if (trusted) await trust(alice, bob.userId).expect(200);
   const sAlice = await socketFor(alice);
   const sBob = await socketFor(bob);
   return { alice, bob, sAlice, sBob };
@@ -216,6 +222,7 @@ describe('Appareils contrôlables', () => {
       .post('/api/v1/conversations')
       .set(bearer(offline.accessToken))
       .send({ type: 'DIRECT', userId: bob.userId });
+    await trust(offline, bob.userId).expect(200);
     const res = await requestControl(bob, offline.deviceId);
     expect(res.status).toBe(409);
     expect(res.body.error.message).toContain('hors ligne');
@@ -232,6 +239,45 @@ describe('Appareils contrôlables', () => {
     const devices = await http().get('/api/v1/remote-sessions/devices').set(bearer(laptop.accessToken));
     expect(devices.body.devices.map((d: Payload) => d['mine'])).toEqual([true]);
     await requestControl(laptop, alice.deviceId).expect(201);
+  });
+});
+
+describe('Personnes de confiance', () => {
+  it('une conversation commune ne suffit pas : il faut être ajouté par le propriétaire', async () => {
+    const { alice, bob } = await setup({ trusted: false });
+    const devices = await http().get('/api/v1/remote-sessions/devices').set(bearer(bob.accessToken));
+    expect(devices.body.devices).toEqual([]);
+    expect((await requestControl(bob, alice.deviceId)).status).toBe(404);
+
+    const added = await trust(alice, bob.userId).expect(200);
+    expect(added.body.people).toEqual([
+      expect.objectContaining({ id: bob.userId, username: 'bob', fullName: 'bob Test', avatarId: null }),
+    ]);
+    await requestControl(bob, alice.deviceId).expect(201);
+  });
+
+  it('on ne peut faire confiance qu’à un contact, jamais à soi-même ni à un inconnu', async () => {
+    const { alice } = await setup({ trusted: false });
+    const stranger = await registerAndLogin(t, 'mallory');
+    expect((await trust(alice, stranger.userId)).status).toBe(404);
+    expect((await trust(alice, alice.userId)).status).toBe(400);
+    const list = await http()
+      .get('/api/v1/remote-sessions/trusted')
+      .set(bearer(alice.accessToken))
+      .expect(200);
+    expect(list.body.people).toEqual([]);
+  });
+
+  it('retirer la confiance ferme la demande en cours et bloque les suivantes', async () => {
+    const { alice, bob, sBob } = await setup();
+    const req = await requestControl(bob, alice.deviceId).expect(201);
+    const id: string = req.body.session.id;
+
+    const left = await untrust(alice, bob.userId).expect(200);
+    expect(left.body.people).toEqual([]);
+    await waitFor(() => named(sBob.events, 'remote:terminated').length === 1);
+    expect(named(sBob.events, 'remote:terminated')[0]).toEqual({ sessionId: id, reason: 'trust_revoked' });
+    expect((await requestControl(bob, alice.deviceId)).status).toBe(404);
   });
 });
 

@@ -80,7 +80,7 @@ export function MfaStep({ challenge, onCancel }: MfaStepProps) {
   const isOtp = method !== 'recovery';
   const intro =
     method === 'totp'
-      ? "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres affiché pour Bureau à Distance."
+      ? "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres affiché pour Mosika-Desk."
       : method === 'email'
         ? `Saisissez le code à 6 chiffres envoyé à ${challenge.emailHint}.`
         : "Saisissez l'un des codes de secours obtenus lors de l'activation. Chaque code ne sert qu'une fois.";

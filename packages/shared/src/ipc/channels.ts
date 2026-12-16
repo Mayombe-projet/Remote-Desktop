@@ -51,6 +51,7 @@ import {
   remoteRejectedEventSchema,
   remoteRequestEventSchema,
   remoteSessionSchema,
+  trustedPersonSchema,
   remoteTerminatedEventSchema,
 } from '../remote/schemas.js';
 import {
@@ -430,6 +431,9 @@ export const ipcContract = {
   },
   'remote:terminate': { request: z.object({ sessionId: uuid }), response: result(z.null()) },
   /** État courant d'une session (revérification après une reconnexion). */
+  'remote:trusted': { request: z.undefined(), response: result(z.array(trustedPersonSchema)) },
+  'remote:trust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
+  'remote:untrust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
   'remote:get': { request: z.object({ sessionId: uuid }), response: result(remoteSessionSchema) },
   // ── Bureau à distance : ordinateur contrôlé ──
   /**

@@ -2,8 +2,8 @@
   "name": "@bureau/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Application Desktop Bureau à Distance (Electron + React)",
-  "author": "Bureau à Distance",
+  "description": "Application Desktop Mosika-Desk (Electron + React)",
+  "author": "Mosika-Desk",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

@@ -1,4 +1,10 @@
-import type { RemoteConnection, RemoteDevice, RemoteSession } from '@bureau/shared';
+import {
+  MAX_TRUSTED_PEOPLE,
+  type RemoteConnection,
+  type RemoteDevice,
+  type RemoteSession,
+  type TrustedPerson,
+} from '@bureau/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -24,7 +30,13 @@ import { RealtimeServer } from '../realtime/realtime-server';
 import { SocketEvent } from '@bureau/shared';
 
 type TerminationReason =
-  'host_stopped' | 'controller_stopped' | 'expired' | 'request_expired' | 'device_offline' | 'revoked';
+  | 'host_stopped'
+  | 'controller_stopped'
+  | 'expired'
+  | 'request_expired'
+  | 'device_offline'
+  | 'revoked'
+  | 'trust_revoked';
 
 const deviceSelect = { id: true, name: true, platform: true } as const;
 
@@ -95,7 +107,7 @@ export class RemoteSessionsService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Appareils contrôlables par l'utilisateur : les siens (hors appareil courant) et ceux des personnes
-   * avec qui il partage une conversation active, à condition que le contrôle à distance y soit activé.
+   * qui l'ont ajouté à leurs personnes de confiance, à condition que le contrôle à distance y soit activé.
    */
   async devices(auth: AuthContext): Promise<RemoteDevice[]> {
     const rows = await this.prisma.device.findMany({
@@ -112,6 +124,86 @@ export class RemoteSessionsService implements OnModuleInit, OnModuleDestroy {
       mine: d.userId === auth.userId,
       online: this.presence.isDeviceOnline(d.userId, d.id),
     }));
+  }
+
+  // ───────────────────────────── Personnes de confiance ─────────────────────────────
+
+  async trusted(ownerId: string): Promise<TrustedPerson[]> {
+    const rows = await this.prisma.remoteTrust.findMany({
+      where: { ownerId, trusted: { status: 'ACTIVE', deletedAt: null } },
+      include: { trusted: { select: userRefSelect } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((r) => ({ ...toUserRef(r.trusted), addedAt: r.createdAt.toISOString() }));
+  }
+
+  /**
+   * Ajoute une personne de confiance. Seulement quelqu'un que l'on connaît déjà dans l'application
+   * (conversation active commune) : on ne fait pas confiance à un inconnu tapé au hasard.
+   */
+  async trust(auth: AuthContext, trustedUserId: string, meta: RequestMeta): Promise<TrustedPerson[]> {
+    if (trustedUserId === auth.userId)
+      throw new BadRequestException('Vous avez déjà accès à vos ordinateurs');
+    const known = await this.prisma.user.findFirst({
+      where: {
+        id: trustedUserId,
+        status: 'ACTIVE',
+        deletedAt: null,
+        memberships: {
+          some: {
+            leftAt: null,
+            conversation: { deletedAt: null, members: { some: { userId: auth.userId, leftAt: null } } },
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (!known) throw new NotFoundException('Personne introuvable parmi vos contacts');
+    const count = await this.prisma.remoteTrust.count({ where: { ownerId: auth.userId } });
+    if (count >= MAX_TRUSTED_PEOPLE) {
+      throw new ConflictException(`Au plus ${MAX_TRUSTED_PEOPLE} personnes de confiance`);
+    }
+    await this.prisma.remoteTrust.upsert({
+      where: { ownerId_trustedUserId: { ownerId: auth.userId, trustedUserId } },
+      create: { ownerId: auth.userId, trustedUserId },
+      update: {},
+    });
+    await this.audit.log({
+      action: 'remote.trust_added',
+      actorUserId: auth.userId,
+      actorDeviceId: auth.deviceId,
+      targetType: 'user',
+      targetId: trustedUserId,
+      ...meta,
+    });
+    return this.trusted(auth.userId);
+  }
+
+  /** Retire la confiance : les demandes et sessions en cours de cette personne sont aussitôt closes. */
+  async untrust(auth: AuthContext, trustedUserId: string, meta: RequestMeta): Promise<TrustedPerson[]> {
+    const removed = await this.prisma.remoteTrust.deleteMany({
+      where: { ownerId: auth.userId, trustedUserId },
+    });
+    if (removed.count > 0) {
+      const open = await this.prisma.remoteSession.findMany({
+        where: {
+          requestedByUserId: trustedUserId,
+          hostDevice: { userId: auth.userId },
+          status: { in: [...OPEN] },
+        },
+        include: sessionInclude,
+      });
+      for (const row of open) await this.finish(row, 'trust_revoked', 'TERMINATED', auth.userId);
+      await this.audit.log({
+        action: 'remote.trust_removed',
+        actorUserId: auth.userId,
+        actorDeviceId: auth.deviceId,
+        targetType: 'user',
+        targetId: trustedUserId,
+        ...meta,
+      });
+    }
+    return this.trusted(auth.userId);
   }
 
   async history(userId: string): Promise<RemoteSession[]> {
@@ -399,25 +491,16 @@ export class RemoteSessionsService implements OnModuleInit, OnModuleDestroy {
     this.timers.delete(id);
   }
 
-  /** Appareils accessibles : les miens, ou ceux d'un contact (conversation active commune), contrôle activé. */
+  /**
+   * Appareils accessibles : les miens, ou ceux d'une personne qui m'a explicitement ajouté à ses
+   * personnes de confiance ; contrôle activé sur l'appareil. Partager une conversation ne suffit pas.
+   */
   private reachableDevices(userId: string): Prisma.DeviceWhereInput {
     return {
       remoteControlEnabled: true,
       revokedAt: null,
       user: { status: 'ACTIVE', deletedAt: null },
-      OR: [
-        { userId },
-        {
-          user: {
-            memberships: {
-              some: {
-                leftAt: null,
-                conversation: { deletedAt: null, members: { some: { userId, leftAt: null } } },
-              },
-            },
-          },
-        },
-      ],
+      OR: [{ userId }, { user: { remoteTrustsGiven: { some: { trustedUserId: userId } } } }],
     };
   }
 

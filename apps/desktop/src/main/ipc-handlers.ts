@@ -14,6 +14,7 @@ import {
   remoteConnectionSchema,
   remoteDeviceSchema,
   remoteSessionSchema,
+  trustedPersonSchema,
   SocketEvent,
   sessionSummarySchema,
   userSummarySchema,
@@ -491,6 +492,30 @@ export function createIpcHandlers({
         z.object({ session: remoteSessionSchema }),
       );
       return r.ok ? { ok: true, data: r.data.session } : r;
+    },
+    'remote:trusted': async () => {
+      const r = await gateway.request(
+        'GET',
+        '/remote-sessions/trusted',
+        z.object({ people: z.array(trustedPersonSchema) }),
+      );
+      return r.ok ? { ok: true, data: r.data.people } : r;
+    },
+    'remote:trust': async ({ userId }) => {
+      const r = await gateway.request(
+        'PUT',
+        `/remote-sessions/trusted/${enc(userId)}`,
+        z.object({ people: z.array(trustedPersonSchema) }),
+      );
+      return r.ok ? { ok: true, data: r.data.people } : r;
+    },
+    'remote:untrust': async ({ userId }) => {
+      const r = await gateway.request(
+        'DELETE',
+        `/remote-sessions/trusted/${enc(userId)}`,
+        z.object({ people: z.array(trustedPersonSchema) }),
+      );
+      return r.ok ? { ok: true, data: r.data.people } : r;
     },
     'remote:host-input': ({ sessionId, message }) => remoteHost.handleInput(sessionId, message),
     'remote:host-stop': async () => {
