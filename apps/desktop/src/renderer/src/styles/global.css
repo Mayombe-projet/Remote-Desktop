@@ -2607,20 +2607,12 @@ h3 {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 .remote-page__side {
-  position: sticky;
-  top: 24px;
   min-width: 0;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
 }
 @media (max-width: 1060px) {
   .remote-page {
     grid-template-columns: 1fr;
     max-width: 760px;
-  }
-  .remote-page__side {
-    position: static;
-    max-height: none;
   }
 }
 
@@ -2658,7 +2650,7 @@ h3 {
 /* ── Bureau à distance : historique filtrable ──────────────────────────── */
 .rhistory {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 .rhistory__head {
   display: flex;
@@ -2671,7 +2663,9 @@ h3 {
 }
 .rhistory__filters {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 }
 .rhistory__search {
   display: flex;
@@ -2686,10 +2680,13 @@ h3 {
 .rhistory__search:focus-within {
   border-color: var(--accent);
 }
+.rhistory__search {
+  margin-bottom: 4px;
+}
 .rhistory__search input {
   flex: 1;
   min-width: 0;
-  padding: 7px 0;
+  padding: 9px 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -2699,7 +2696,7 @@ h3 {
 .rhistory__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 .rhistory__empty {
   display: grid;
