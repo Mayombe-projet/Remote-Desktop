@@ -2259,113 +2259,153 @@ h3 {
   color: var(--text);
 }
 
-/* ── Statut de présence : quatre choix visibles d'un coup d'œil ──────── */
-.presence-picker {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+/* ── Statut de présence : liste déroulante avec pastilles ──────────────── */
+.presence-select {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  max-width: 440px;
 }
-.presence-picker legend {
-  padding: 0;
-  margin-bottom: 8px;
+.presence-select__label {
   font-weight: 600;
   font-size: var(--text-s);
 }
-.presence-picker__options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.presence-option {
-  --tone: var(--ok);
-  position: relative;
+.presence-select__button {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   transition:
     border-color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease;
+    box-shadow var(--dur-fast) ease;
 }
-.presence-option--busy {
-  --tone: var(--danger);
+.presence-select__button:hover {
+  border-color: var(--accent);
 }
-.presence-option--away {
-  --tone: var(--signal);
+.presence-select__button:focus-visible,
+.presence-select__button.is-open {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.presence-option--invisible {
-  --tone: var(--muted);
-}
-.presence-option:hover {
-  border-color: var(--border-strong);
-}
-.presence-option:has(input:checked) {
-  border-color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
-  box-shadow: inset 0 0 0 1px var(--tone);
-}
-.presence-option:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-/* Le bouton radio natif reste (clavier, lecteurs d'écran) : invisible, il couvre toute la carte. */
-.presence-option input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.presence-option__dot {
-  flex: none;
-  position: relative;
-  width: 14px;
-  height: 14px;
-  margin-top: 3px;
-  border-radius: 50%;
-  background: var(--tone);
-}
-/* Occupé : un trait blanc (sens interdit) ; Absent : une lune ; Invisible : un cercle vide. */
-.presence-option--busy .presence-option__dot::after {
-  content: '';
-  position: absolute;
-  inset: 6px 3px;
-  border-radius: 1px;
-  background: var(--surface);
-}
-.presence-option--away .presence-option__dot::after {
-  content: '';
-  position: absolute;
-  top: -2px;
-  left: -3px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--surface);
-}
-.presence-option--away:has(input:checked) .presence-option__dot::after {
-  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
-}
-.presence-option--invisible .presence-option__dot {
-  background: transparent;
-  border: 3px solid var(--tone);
-}
-.presence-option__text {
-  display: grid;
-  gap: 2px;
+.presence-select__text {
+  flex: 1;
   min-width: 0;
+  display: grid;
+  gap: 1px;
 }
-.presence-option__label {
+.presence-select__value {
   font-weight: 600;
 }
-.presence-option__detail {
+.presence-select__detail {
   font-size: var(--text-xs);
   color: var(--muted);
+}
+.presence-select__chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--dur-fast) ease;
+}
+.is-open .presence-select__chevron {
+  transform: rotate(180deg);
+}
+.presence-select__list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  animation: presence-pop 120ms ease-out;
+}
+@keyframes presence-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .presence-select__list {
+    animation: none;
+  }
+}
+.presence-select__option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: calc(var(--radius) - 3px);
+  cursor: pointer;
+}
+.presence-select__option.is-active {
+  background: var(--surface-2);
+}
+.presence-select__option[aria-selected='true'] .presence-select__value {
+  color: var(--accent);
+}
+.presence-select__check {
+  flex: none;
+  color: var(--accent);
+}
+
+/* Pastilles : Disponible plein, Occupé barré, Absent en lune, Invisible vide. */
+.presence-dot {
+  --tone: var(--ok);
+  flex: none;
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--tone);
+  overflow: hidden;
+}
+.presence-dot--busy {
+  --tone: var(--danger);
+}
+.presence-dot--busy::after {
+  content: '';
+  position: absolute;
+  left: 2.5px;
+  right: 2.5px;
+  top: 5px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fff;
+}
+.presence-dot--away {
+  --tone: var(--signal);
+}
+.presence-dot--away::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.presence-select__option.is-active .presence-dot--away::after {
+  background: var(--surface-2);
+}
+.presence-dot--invisible {
+  --tone: var(--muted);
+  background: transparent;
+  border: 2.5px solid var(--tone);
 }
 
 /* ── Personnes de confiance (contrôle à distance) ─────────────────────── */
@@ -2460,4 +2500,80 @@ h3 {
 .trusted__picker .trusted__list {
   max-height: 260px;
   overflow-y: auto;
+}
+
+/* ── Profil : identité à gauche, modification à droite, sécurité en dessous ── */
+.profile {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.25fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 1180px;
+}
+.profile__identity {
+  display: grid;
+  gap: 24px;
+}
+.profile .form.profile__edit {
+  margin-top: 0;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.profile__security {
+  grid-column: 1 / -1;
+}
+.profile__security .security {
+  margin-top: 0;
+}
+.profile .presence-select {
+  max-width: none;
+}
+@media (max-width: 980px) {
+  .profile {
+    grid-template-columns: 1fr;
+    max-width: 640px;
+  }
+}
+
+/* ── Appareils : listes à gauche, personnes de confiance à droite ──────── */
+.devices-page {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: minmax(380px, 1.5fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 1240px;
+}
+.devices-page h2 {
+  font-size: var(--text-l);
+  margin: 0 0 12px;
+}
+.devices-page__error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.devices-page__main {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+.devices-page__side {
+  position: sticky;
+  top: 24px;
+  min-width: 0;
+}
+.devices-page__side .trusted__head h2 {
+  margin-bottom: 4px;
+}
+@media (max-width: 1060px) {
+  .devices-page {
+    grid-template-columns: 1fr;
+    max-width: 760px;
+  }
+  .devices-page__side {
+    position: static;
+  }
 }

@@ -4,15 +4,8 @@ import { TextField } from '../../components/TextField';
 import { useAuth } from '../auth/AuthContext';
 import { apiErrors, type FieldErrors, zodFieldErrors } from '../auth/form-errors';
 import { AvatarEditor } from './AvatarEditor';
+import { PresenceSelect } from './PresenceSelect';
 import { SecuritySection } from './SecuritySection';
-
-/** Les quatre statuts, avec leur effet concret pour les autres. */
-const STATUSES: { value: PresenceStatus; label: string; detail: string }[] = [
-  { value: 'AVAILABLE', label: 'Disponible', detail: 'Vos contacts vous voient en ligne.' },
-  { value: 'BUSY', label: 'Occupé', detail: 'Visible, mais signalé comme indisponible.' },
-  { value: 'AWAY', label: 'Absent', detail: 'Vous êtes loin de votre poste.' },
-  { value: 'INVISIBLE', label: 'Invisible', detail: 'Vous apparaissez hors ligne.' },
-];
 
 export function ProfileScreen() {
   const { setUser, state: authState } = useAuth();
@@ -77,36 +70,38 @@ export function ProfileScreen() {
   }
 
   return (
-    <div className="panel">
-      <AvatarEditor
-        profile={profile}
-        onChange={(next) => {
-          setProfile(next);
-          setUser(next);
-        }}
-      />
-      <dl className="about">
-        <dt>Nom d'utilisateur</dt>
-        <dd>@{profile.username}</dd>
-        <dt>Adresse e-mail</dt>
-        <dd>
-          {profile.email}{' '}
-          {profile.emailVerified || emailVerified ? (
-            <span className="badge badge--ok">vérifiée</span>
-          ) : (
-            <>
-              <span className="badge">non vérifiée</span>{' '}
-              <button type="button" className="link" onClick={() => void resend()}>
-                Renvoyer le lien
-              </button>
-            </>
-          )}
-        </dd>
-        <dt>Membre depuis</dt>
-        <dd>{new Date(profile.createdAt).toLocaleDateString('fr-FR')}</dd>
-      </dl>
+    <div className="profile">
+      <div className="profile__identity">
+        <AvatarEditor
+          profile={profile}
+          onChange={(next) => {
+            setProfile(next);
+            setUser(next);
+          }}
+        />
+        <dl className="about">
+          <dt>Nom d'utilisateur</dt>
+          <dd>@{profile.username}</dd>
+          <dt>Adresse e-mail</dt>
+          <dd>
+            {profile.email}{' '}
+            {profile.emailVerified || emailVerified ? (
+              <span className="badge badge--ok">vérifiée</span>
+            ) : (
+              <>
+                <span className="badge">non vérifiée</span>{' '}
+                <button type="button" className="link" onClick={() => void resend()}>
+                  Renvoyer le lien
+                </button>
+              </>
+            )}
+          </dd>
+          <dt>Membre depuis</dt>
+          <dd>{new Date(profile.createdAt).toLocaleDateString('fr-FR')}</dd>
+        </dl>
+      </div>
 
-      <form className="form" onSubmit={save} noValidate aria-label="Modifier le profil">
+      <form className="form profile__edit" onSubmit={save} noValidate aria-label="Modifier le profil">
         <TextField
           label="Nom complet"
           name="fullName"
@@ -124,27 +119,11 @@ export function ProfileScreen() {
           error={errors['statusMessage']}
           hint="Visible par les personnes avec qui vous échangez."
         />
-        <fieldset className="presence-picker">
-          <legend>Statut de présence</legend>
-          <div className="presence-picker__options">
-            {STATUSES.map((st) => (
-              <label key={st.value} className={`presence-option presence-option--${st.value.toLowerCase()}`}>
-                <input
-                  type="radio"
-                  name="presenceStatus"
-                  value={st.value}
-                  checked={form.presenceStatus === st.value}
-                  onChange={() => setForm((f) => ({ ...f, presenceStatus: st.value }))}
-                />
-                <span className="presence-option__dot" aria-hidden="true" />
-                <span className="presence-option__text">
-                  <span className="presence-option__label">{st.label}</span>
-                  <span className="presence-option__detail">{st.detail}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <PresenceSelect
+          label="Statut de présence"
+          value={form.presenceStatus}
+          onChange={(presenceStatus) => setForm((f) => ({ ...f, presenceStatus }))}
+        />
         {message && (
           <p
             className={message.kind === 'ok' ? 'notice' : 'form__error'}
@@ -157,7 +136,9 @@ export function ProfileScreen() {
           {pending ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       </form>
-      <SecuritySection emailVerified={profile.emailVerified} />
+      <div className="profile__security">
+        <SecuritySection emailVerified={profile.emailVerified} />
+      </div>
     </div>
   );
 }

@@ -93,183 +93,187 @@ export function DevicesScreen() {
   );
 
   return (
-    <div className="stack">
+    <div className="devices-page">
       {error && (
-        <p className="form__error" role="alert">
+        <p className="form__error devices-page__error" role="alert">
           {error}
         </p>
       )}
 
-      <section aria-labelledby="devices-title">
-        <h2 id="devices-title">Appareils</h2>
-        <ul className="cards">
-          {ordered.map((d) => (
-            <li
-              key={d.id}
-              className={`card device${d.online ? ' device--online' : ''}${d.current ? ' device--current' : ''}`}
-              data-testid={`device-${d.id}`}
-            >
-              <div className="device__main">
-                <span className="device__icon" aria-hidden="true">
-                  <Icon
-                    name={d.platform === 'win32' || d.platform === 'linux' ? 'devices' : 'remote'}
-                    size={24}
-                  />
-                  <span className={`dot ${d.online ? 'dot--on' : ''}`} />
-                </span>
+      <div className="devices-page__main">
+        <section aria-labelledby="devices-title">
+          <h2 id="devices-title">Appareils</h2>
+          <ul className="cards">
+            {ordered.map((d) => (
+              <li
+                key={d.id}
+                className={`card device${d.online ? ' device--online' : ''}${d.current ? ' device--current' : ''}`}
+                data-testid={`device-${d.id}`}
+              >
+                <div className="device__main">
+                  <span className="device__icon" aria-hidden="true">
+                    <Icon
+                      name={d.platform === 'win32' || d.platform === 'linux' ? 'devices' : 'remote'}
+                      size={24}
+                    />
+                    <span className={`dot ${d.online ? 'dot--on' : ''}`} />
+                  </span>
 
-                <div className="device__body">
-                  <div className="device__title">
-                    {renaming?.id === d.id ? (
-                      <form
-                        className="inline-form"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const name = renaming.name.trim();
-                          setRenaming(null);
-                          if (name && name !== d.name) {
-                            void run(() => window.bureau.devices.update(d.id, { name }));
-                          }
-                        }}
-                      >
-                        <input
-                          aria-label="Nouveau nom de l'appareil"
-                          value={renaming.name}
-                          maxLength={64}
-                          autoFocus
-                          onChange={(e) => setRenaming({ id: d.id, name: e.target.value })}
-                          onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
-                        />
-                        <button className="button button--small button--primary" type="submit">
-                          OK
-                        </button>
-                        <button
-                          className="button button--small"
-                          type="button"
-                          onClick={() => setRenaming(null)}
+                  <div className="device__body">
+                    <div className="device__title">
+                      {renaming?.id === d.id ? (
+                        <form
+                          className="inline-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const name = renaming.name.trim();
+                            setRenaming(null);
+                            if (name && name !== d.name) {
+                              void run(() => window.bureau.devices.update(d.id, { name }));
+                            }
+                          }}
                         >
-                          Annuler
-                        </button>
-                      </form>
-                    ) : (
-                      <strong className="device__name">{d.name}</strong>
+                          <input
+                            aria-label="Nouveau nom de l'appareil"
+                            value={renaming.name}
+                            maxLength={64}
+                            autoFocus
+                            onChange={(e) => setRenaming({ id: d.id, name: e.target.value })}
+                            onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+                          />
+                          <button className="button button--small button--primary" type="submit">
+                            OK
+                          </button>
+                          <button
+                            className="button button--small"
+                            type="button"
+                            onClick={() => setRenaming(null)}
+                          >
+                            Annuler
+                          </button>
+                        </form>
+                      ) : (
+                        <strong className="device__name">{d.name}</strong>
+                      )}
+                      {d.current && <span className="badge">Cet appareil</span>}
+                    </div>
+                    <p className="device__meta">
+                      {PLATFORM[d.platform] ?? d.platform} {d.osVersion}
+                      <span aria-hidden="true" className="device__sep" />
+                      Application {d.appVersion}
+                    </p>
+                  </div>
+
+                  <span className={`device__state${d.online ? ' device__state--on' : ''}`}>
+                    {d.online ? 'en ligne' : formatSeen(d.lastSeenAt)}
+                  </span>
+                </div>
+
+                <div className="device__footer">
+                  <label className="toggle">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={d.remoteControlEnabled}
+                      disabled={!d.current && !d.remoteControlEnabled}
+                      onChange={(e) =>
+                        void run(() =>
+                          window.bureau.devices.update(d.id, { remoteControlEnabled: e.target.checked }),
+                        )
+                      }
+                    />
+                    <span className="toggle__track" aria-hidden="true" />
+                    <span className="toggle__text">
+                      Autoriser les demandes de contrôle à distance
+                      <span className="toggle__hint">
+                        {!d.current && !d.remoteControlEnabled
+                          ? "Ne peut être activé que depuis l'appareil lui-même."
+                          : d.remoteControlEnabled
+                            ? 'Chaque demande vous sera soumise : vous choisissez vue seule ou contrôle.'
+                            : 'Personne ne peut demander à voir ou contrôler cet écran.'}
+                      </span>
+                    </span>
+                  </label>
+
+                  <div className="device__actions">
+                    {renaming?.id !== d.id && (
+                      <button
+                        type="button"
+                        className="button button--small button--ghost"
+                        onClick={() => setRenaming({ id: d.id, name: d.name })}
+                      >
+                        <Icon name="edit" size={16} />
+                        Renommer
+                      </button>
                     )}
-                    {d.current && <span className="badge">Cet appareil</span>}
+                    {!d.current && (
+                      <button
+                        type="button"
+                        className="button button--small button--ghost button--danger-text"
+                        onClick={() => setConfirm({ kind: 'revoke-device', device: d })}
+                      >
+                        <Icon name="trash" size={16} />
+                        Dissocier
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="sessions-title">
+          <h2 id="sessions-title">Sessions ouvertes</h2>
+          <ul className="cards">
+            {sessions.map((s) => (
+              <li key={s.id} className="card session">
+                <span className="session__icon" aria-hidden="true">
+                  <Icon name="shield" size={20} />
+                </span>
+                <div className="session__body">
+                  <div className="card__head">
+                    <strong>{s.device?.name ?? 'Appareil inconnu'}</strong>
+                    {s.current && <span className="badge">Session actuelle</span>}
                   </div>
                   <p className="device__meta">
-                    {PLATFORM[d.platform] ?? d.platform} {d.osVersion}
+                    Ouverte le {formatDate(s.createdAt)}
                     <span aria-hidden="true" className="device__sep" />
-                    Application {d.appVersion}
+                    dernière activité {formatDate(s.lastUsedAt)}
+                    {s.ip && (
+                      <>
+                        <span aria-hidden="true" className="device__sep" />
+                        {s.ip}
+                      </>
+                    )}
                   </p>
                 </div>
+                {!s.current && (
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => void run(() => window.bureau.sessions.revoke(s.id))}
+                  >
+                    Fermer cette session
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="button button--danger"
+            onClick={() => setConfirm({ kind: 'revoke-all' })}
+          >
+            <Icon name="logout" size={16} />
+            Déconnecter tous les appareils
+          </button>
+        </section>
+      </div>
 
-                <span className={`device__state${d.online ? ' device__state--on' : ''}`}>
-                  {d.online ? 'en ligne' : formatSeen(d.lastSeenAt)}
-                </span>
-              </div>
-
-              <div className="device__footer">
-                <label className="toggle">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={d.remoteControlEnabled}
-                    disabled={!d.current && !d.remoteControlEnabled}
-                    onChange={(e) =>
-                      void run(() =>
-                        window.bureau.devices.update(d.id, { remoteControlEnabled: e.target.checked }),
-                      )
-                    }
-                  />
-                  <span className="toggle__track" aria-hidden="true" />
-                  <span className="toggle__text">
-                    Autoriser les demandes de contrôle à distance
-                    <span className="toggle__hint">
-                      {!d.current && !d.remoteControlEnabled
-                        ? "Ne peut être activé que depuis l'appareil lui-même."
-                        : d.remoteControlEnabled
-                          ? 'Chaque demande vous sera soumise : vous choisissez vue seule ou contrôle.'
-                          : 'Personne ne peut demander à voir ou contrôler cet écran.'}
-                    </span>
-                  </span>
-                </label>
-
-                <div className="device__actions">
-                  {renaming?.id !== d.id && (
-                    <button
-                      type="button"
-                      className="button button--small button--ghost"
-                      onClick={() => setRenaming({ id: d.id, name: d.name })}
-                    >
-                      <Icon name="edit" size={16} />
-                      Renommer
-                    </button>
-                  )}
-                  {!d.current && (
-                    <button
-                      type="button"
-                      className="button button--small button--ghost button--danger-text"
-                      onClick={() => setConfirm({ kind: 'revoke-device', device: d })}
-                    >
-                      <Icon name="trash" size={16} />
-                      Dissocier
-                    </button>
-                  )}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <TrustedPeople />
-
-      <section aria-labelledby="sessions-title">
-        <h2 id="sessions-title">Sessions ouvertes</h2>
-        <ul className="cards">
-          {sessions.map((s) => (
-            <li key={s.id} className="card session">
-              <span className="session__icon" aria-hidden="true">
-                <Icon name="shield" size={20} />
-              </span>
-              <div className="session__body">
-                <div className="card__head">
-                  <strong>{s.device?.name ?? 'Appareil inconnu'}</strong>
-                  {s.current && <span className="badge">Session actuelle</span>}
-                </div>
-                <p className="device__meta">
-                  Ouverte le {formatDate(s.createdAt)}
-                  <span aria-hidden="true" className="device__sep" />
-                  dernière activité {formatDate(s.lastUsedAt)}
-                  {s.ip && (
-                    <>
-                      <span aria-hidden="true" className="device__sep" />
-                      {s.ip}
-                    </>
-                  )}
-                </p>
-              </div>
-              {!s.current && (
-                <button
-                  type="button"
-                  className="button button--small"
-                  onClick={() => void run(() => window.bureau.sessions.revoke(s.id))}
-                >
-                  Fermer cette session
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          className="button button--danger"
-          onClick={() => setConfirm({ kind: 'revoke-all' })}
-        >
-          <Icon name="logout" size={16} />
-          Déconnecter tous les appareils
-        </button>
-      </section>
+      <aside className="devices-page__side">
+        <TrustedPeople />
+      </aside>
 
       <ConfirmDialog
         open={confirm !== null}
