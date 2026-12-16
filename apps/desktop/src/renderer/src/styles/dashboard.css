@@ -5,7 +5,8 @@
 .dash {
   display: grid;
   gap: 28px;
-  max-width: 1180px;
+  /* Toute la largeur disponible ; plafond seulement pour les écrans très larges. */
+  max-width: 1760px;
   padding-bottom: 32px;
 }
 
@@ -399,7 +400,8 @@ div.dash__empty p {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Autant de vignettes que la largeur le permet. */
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 12px;
 }
 .dash-file {
@@ -583,8 +585,5 @@ div.dash__empty p {
       'missed online'
       'files files'
       'devices activity';
-  }
-  .dash-files {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
