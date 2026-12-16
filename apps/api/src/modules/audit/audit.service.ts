@@ -14,6 +14,7 @@ export type AuditAction =
   | 'auth.session_revoked'
   | 'auth.password_reset_requested'
   | 'auth.password_reset'
+  | 'auth.password_changed'
   | 'auth.email_verified'
   | 'auth.mfa_challenge'
   | 'auth.mfa_failed'

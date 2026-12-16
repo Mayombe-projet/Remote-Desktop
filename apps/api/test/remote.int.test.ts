@@ -281,6 +281,31 @@ describe('Personnes de confiance', () => {
   });
 });
 
+describe('Historique', () => {
+  it('chacun retire une session de SON historique ; une session en cours ne se retire pas', async () => {
+    const { alice, bob } = await setup();
+    const id: string = (await requestControl(bob, alice.deviceId).expect(201)).body.session.id;
+    const del = (u: LoggedIn, path = id) =>
+      http().delete(`/api/v1/remote-sessions/${path}`).set(bearer(u.accessToken));
+    const list = async (u: LoggedIn) =>
+      (await http().get('/api/v1/remote-sessions').set(bearer(u.accessToken)).expect(200)).body.sessions;
+
+    expect((await del(bob)).status).toBe(409); // encore en attente
+    await act(bob, id, 'terminate').expect(204);
+
+    await del(bob).expect(204);
+    expect(await list(bob)).toEqual([]);
+    expect(await list(alice)).toHaveLength(1); // Alice garde la sienne
+
+    const eve = await registerAndLogin(t, 'eve');
+    expect((await del(eve)).status).toBe(404);
+
+    const cleared = await http().delete('/api/v1/remote-sessions').set(bearer(alice.accessToken)).expect(200);
+    expect(cleared.body.removed).toBe(1);
+    expect(await list(alice)).toEqual([]);
+  });
+});
+
 describe('Coupures automatiques', () => {
   it('demande sans réponse : expirée', async () => {
     const { alice, bob, sBob } = await setup();

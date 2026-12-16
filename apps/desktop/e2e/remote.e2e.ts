@@ -145,6 +145,24 @@ test('Scénario 7 : demande, consentement, contrôle, indicateur, vue seule, ref
   await A.page.getByRole('button', { name: /Bureau distant/ }).click();
   await expect(A.page.getByTestId('remote-history-item')).toHaveCount(3);
   await expect(A.page.getByTestId('remote-history-item').nth(2)).toContainText('vue et contrôle');
+
+  // Filtres puis suppression : Bob retire la demande refusée de SON historique ; Alice garde la sienne.
+  await B.page.getByRole('radio', { name: 'Refusées ou expirées' }).click();
+  await expect(B.page.getByTestId('remote-history-item')).toHaveCount(1);
+  await B.page.getByRole('radio', { name: 'Reçues' }).click();
+  await expect(B.page.getByText('Aucune session ne correspond à ces filtres.')).toBeVisible();
+  await B.page.getByRole('button', { name: 'Effacer les filtres' }).click();
+  await expect(B.page.getByTestId('remote-history-item')).toHaveCount(3);
+  const refused = B.page.getByTestId('remote-history-item').first();
+  await refused.hover();
+  await refused.getByRole('button', { name: /Retirer .* de l’historique/ }).click();
+  await expect(B.page.getByTestId('remote-history-item')).toHaveCount(2);
+  await B.page.getByRole('button', { name: 'Tout effacer' }).click();
+  await B.page.getByRole('dialog').getByRole('button', { name: 'Tout effacer' }).click();
+  await expect(B.page.getByText('Aucune session pour l’instant.')).toBeVisible();
+  await A.page.getByRole('button', { name: /Appareils/ }).click();
+  await A.page.getByRole('button', { name: /Bureau distant/ }).click();
+  await expect(A.page.getByTestId('remote-history-item')).toHaveCount(3);
 });
 
 /**

@@ -206,9 +206,50 @@ export class RemoteSessionsService implements OnModuleInit, OnModuleDestroy {
     return this.trusted(auth.userId);
   }
 
+  /**
+   * Retire une session terminée de MON historique ; l'autre partie la garde, et le journal d'audit
+   * n'est pas touché. Une session en cours ne se retire pas : il faut d'abord l'arrêter.
+   */
+  async hide(userId: string, id: string): Promise<void> {
+    const row = await this.requireVisible(userId, id);
+    if ((OPEN as readonly string[]).includes(row.status)) {
+      throw new ConflictException('Arrêtez la session avant de la retirer de l’historique');
+    }
+    const now = new Date();
+    await this.prisma.remoteSession.update({
+      where: { id },
+      data: {
+        ...(row.requestedByUserId === userId ? { hiddenForRequesterAt: now } : {}),
+        ...(row.hostDevice.user.id === userId ? { hiddenForHostAt: now } : {}),
+      },
+    });
+  }
+
+  /** Vide MON historique (sessions terminées seulement). Renvoie le nombre de sessions retirées. */
+  async clearHistory(userId: string): Promise<number> {
+    const now = new Date();
+    const closed = { status: { notIn: [...OPEN] } };
+    const [asRequester, asHost] = await this.prisma.$transaction([
+      this.prisma.remoteSession.updateMany({
+        where: { ...closed, requestedByUserId: userId, hiddenForRequesterAt: null },
+        data: { hiddenForRequesterAt: now },
+      }),
+      this.prisma.remoteSession.updateMany({
+        where: { ...closed, hostDevice: { userId }, hiddenForHostAt: null },
+        data: { hiddenForHostAt: now },
+      }),
+    ]);
+    return asRequester.count + asHost.count;
+  }
+
   async history(userId: string): Promise<RemoteSession[]> {
     const rows = await this.prisma.remoteSession.findMany({
-      where: { OR: [{ requestedByUserId: userId }, { hostDevice: { userId } }] },
+      where: {
+        OR: [
+          { requestedByUserId: userId, hiddenForRequesterAt: null },
+          { hostDevice: { userId }, hiddenForHostAt: null },
+        ],
+      },
       orderBy: { requestedAt: 'desc' },
       take: 50,
       include: sessionInclude,

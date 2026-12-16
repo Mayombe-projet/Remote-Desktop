@@ -217,6 +217,10 @@ export const ipcContract = {
     request: z.object({ token: z.string().trim().min(20).max(200), password: passwordSchema }),
     response: result(z.null()),
   },
+  'auth:change-password': {
+    request: z.object({ currentPassword: z.string().min(1).max(256), newPassword: passwordSchema }),
+    response: result(z.null()),
+  },
   'auth:resend-verification': {
     request: z.undefined(),
     response: result(z.null()),
@@ -431,6 +435,8 @@ export const ipcContract = {
   },
   'remote:terminate': { request: z.object({ sessionId: uuid }), response: result(z.null()) },
   /** État courant d'une session (revérification après une reconnexion). */
+  'remote:hide': { request: z.object({ sessionId: uuid }), response: result(z.null()) },
+  'remote:clear-history': { request: z.undefined(), response: result(z.number().int()) },
   'remote:trusted': { request: z.undefined(), response: result(z.array(trustedPersonSchema)) },
   'remote:trust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
   'remote:untrust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },

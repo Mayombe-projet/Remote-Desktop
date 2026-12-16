@@ -31,6 +31,8 @@ const bridge: BureauBridge = {
     logout: () => invoke('auth:logout'),
     forgotPassword: (email) => invoke('auth:forgot-password', { email }),
     resetPassword: (token, password) => invoke('auth:reset-password', { token, password }),
+    changePassword: (currentPassword, newPassword) =>
+      invoke('auth:change-password', { currentPassword, newPassword }),
     resendVerification: () => invoke('auth:resend-verification'),
     verifyMfa: (method, code) => invoke('auth:mfa-verify', { method, code }),
     sendMfaEmail: () => invoke('auth:mfa-send-email'),
@@ -113,6 +115,8 @@ const bridge: BureauBridge = {
     join: (sessionId) => invoke('remote:join', { sessionId }),
     terminate: (sessionId) => invoke('remote:terminate', { sessionId }),
     get: (sessionId) => invoke('remote:get', { sessionId }),
+    hide: (sessionId) => invoke('remote:hide', { sessionId }),
+    clearHistory: () => invoke('remote:clear-history'),
     trusted: () => invoke('remote:trusted'),
     trust: (userId) => invoke('remote:trust', { userId }),
     untrust: (userId) => invoke('remote:untrust', { userId }),

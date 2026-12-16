@@ -11,6 +11,7 @@ import type {
 import { SocketEvent } from '@bureau/shared';
 import {
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -426,6 +427,45 @@ export class AuthService {
       'password_reset',
     );
     await this.audit.log({ action: 'auth.password_reset', actorUserId: record.userId, ...meta });
+  }
+
+  /**
+   * Changement depuis le profil : l'ancien mot de passe est vérifié, les AUTRES sessions sont
+   * révoquées (celle en cours reste ouverte) et l'utilisateur est prévenu par e-mail.
+   */
+  async changePassword(
+    auth: { userId: string; sessionId: string },
+    currentPassword: string,
+    newPassword: string,
+    meta: RequestMeta,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: auth.userId },
+      select: { email: true, passwordHash: true },
+    });
+    // 403 et non 401 : l'application ne doit pas prendre un mauvais mot de passe pour une session expirée.
+    if (!(await this.passwords.verify(user.passwordHash, currentPassword))) {
+      throw new ForbiddenException('Mot de passe actuel incorrect');
+    }
+    const passwordHash = await this.passwords.hash(newPassword);
+    await this.prisma.user.update({ where: { id: auth.userId }, data: { passwordHash } });
+    const others = await this.prisma.userSession.findMany({
+      where: { userId: auth.userId, revokedAt: null, id: { not: auth.sessionId } },
+      select: { id: true },
+    });
+    await this.revokeSessions(
+      others.map((s) => s.id),
+      'password_changed',
+    );
+    await this.audit.log({ action: 'auth.password_changed', actorUserId: auth.userId, ...meta });
+    await this.mailer.send({
+      to: user.email,
+      subject: 'Votre mot de passe a été modifié',
+      text:
+        `Le mot de passe de votre compte Mosika-Desk vient d'être modifié. Vos autres appareils ont été ` +
+        `déconnectés.\n\nSi vous n'êtes pas à l'origine de ce changement, utilisez « Mot de passe oublié » ` +
+        `immédiatement pour reprendre la main sur votre compte.`,
+    });
   }
 
   // ─────────────────────── Vérification de l'e-mail ───────────────────────

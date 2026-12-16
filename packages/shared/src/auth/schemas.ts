@@ -62,6 +62,17 @@ export const resetPasswordSchema = z.object({
   token: z.string().trim().min(20).max(200),
   password: passwordSchema,
 });
+/** Changement depuis le profil : l'ancien mot de passe est exigé. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, { message: 'Mot de passe actuel requis' }).max(PASSWORD_MAX_LENGTH),
+    newPassword: passwordSchema,
+  })
+  .refine((v) => v.currentPassword !== v.newPassword, {
+    message: 'Le nouveau mot de passe doit être différent de l’actuel',
+    path: ['newPassword'],
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export const verifyEmailSchema = z.object({ token: z.string().trim().min(20).max(200) });
 
 export const publicUserSchema = z.object({

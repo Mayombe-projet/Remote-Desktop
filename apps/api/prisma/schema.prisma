@@ -517,17 +517,20 @@ enum RemoteParticipantRole {
 }
 
 model RemoteSession {
-  id                String              @id @default(uuid(7)) @db.Uuid
-  hostDeviceId      String              @map("host_device_id") @db.Uuid
-  requestedByUserId String              @map("requested_by_user_id") @db.Uuid
-  status            RemoteSessionStatus @default(PENDING)
-  requestedAt       DateTime            @default(now()) @map("requested_at") @db.Timestamptz(3)
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  hostDeviceId         String              @map("host_device_id") @db.Uuid
+  requestedByUserId    String              @map("requested_by_user_id") @db.Uuid
+  status               RemoteSessionStatus @default(PENDING)
+  requestedAt          DateTime            @default(now()) @map("requested_at") @db.Timestamptz(3)
   /// Une demande non traitée avant cette date passe à EXPIRED.
-  requestExpiresAt  DateTime            @map("request_expires_at") @db.Timestamptz(3)
-  respondedAt       DateTime?           @map("responded_at") @db.Timestamptz(3)
-  startedAt         DateTime?           @map("started_at") @db.Timestamptz(3)
-  endedAt           DateTime?           @map("ended_at") @db.Timestamptz(3)
-  endReason         String?             @map("end_reason") @db.VarChar(64)
+  requestExpiresAt     DateTime            @map("request_expires_at") @db.Timestamptz(3)
+  respondedAt          DateTime?           @map("responded_at") @db.Timestamptz(3)
+  startedAt            DateTime?           @map("started_at") @db.Timestamptz(3)
+  endedAt              DateTime?           @map("ended_at") @db.Timestamptz(3)
+  endReason            String?             @map("end_reason") @db.VarChar(64)
+  /// Retirée de l'historique par chacune des deux parties (indépendamment). Le journal d'audit reste.
+  hiddenForRequesterAt DateTime?           @map("hidden_for_requester_at") @db.Timestamptz(3)
+  hiddenForHostAt      DateTime?           @map("hidden_for_host_at") @db.Timestamptz(3)
 
   hostDevice   Device                     @relation("RemoteHostDevice", fields: [hostDeviceId], references: [id], onDelete: Cascade)
   requestedBy  User                       @relation("RemoteRequester", fields: [requestedByUserId], references: [id], onDelete: Cascade)

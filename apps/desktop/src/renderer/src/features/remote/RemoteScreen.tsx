@@ -2,6 +2,7 @@ import type { RemoteConnection, RemoteDevice, RemoteSession } from '@bureau/shar
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRendererEvents } from '../../hooks/useRendererEvents';
 import { endReasonLabel } from './remote-input';
+import { RemoteHistory } from './RemoteHistory';
 import { RemoteViewer } from './RemoteViewer';
 
 type Phase =
@@ -9,14 +10,6 @@ type Phase =
   | { kind: 'pending'; session: RemoteSession }
   | { kind: 'joining'; session: RemoteSession }
   | { kind: 'active'; connection: RemoteConnection; iceTransportPolicy: RTCIceTransportPolicy };
-
-const STATUS: Record<RemoteSession['status'], string> = {
-  PENDING: 'En attente',
-  ACTIVE: 'En cours',
-  REJECTED: 'Refusée',
-  TERMINATED: 'Terminée',
-  EXPIRED: 'Expirée',
-};
 
 function sessionOf(p: Exclude<Phase, { kind: 'idle' }>): string {
   return p.kind === 'active' ? p.connection.session.id : p.session.id;
@@ -119,103 +112,79 @@ export function RemoteScreen() {
   const others = devices.filter((d) => !d.mine);
 
   return (
-    <div className="stack">
+    <div className="remote-page">
       {notice && (
-        <p className="notice" role="status" data-testid="remote-notice">
+        <p className="notice remote-page__notice" role="status" data-testid="remote-notice">
           {notice}
         </p>
       )}
 
-      {phase.kind === 'pending' || phase.kind === 'joining' ? (
-        <section className="card" aria-live="polite" data-testid="remote-pending">
-          <div className="card__head">
-            <strong>{phase.session.host.device.name}</strong>
-            <span className="badge">{phase.kind === 'pending' ? 'Demande envoyée' : 'Connexion…'}</span>
-          </div>
+      <div className="remote-page__main">
+        {phase.kind === 'pending' || phase.kind === 'joining' ? (
+          <section className="card" aria-live="polite" data-testid="remote-pending">
+            <div className="card__head">
+              <strong>{phase.session.host.device.name}</strong>
+              <span className="badge">{phase.kind === 'pending' ? 'Demande envoyée' : 'Connexion…'}</span>
+            </div>
+            <p className="muted">
+              {phase.kind === 'pending'
+                ? `En attente de l’accord de ${phase.session.host.user.fullName} sur son ordinateur.`
+                : 'Accord reçu, connexion à l’écran distant…'}
+            </p>
+            <div className="card__actions">
+              <button type="button" className="button" onClick={() => void end()}>
+                Annuler
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        <section aria-labelledby="remote-devices-title">
+          <h2 id="remote-devices-title">Ordinateurs disponibles</h2>
+          {others.length === 0 ? (
+            <p className="remote-page__empty">
+              Aucun ordinateur disponible. Le propriétaire doit vous avoir ajouté à ses personnes de
+              confiance, être connecté et avoir activé « Autoriser le contrôle à distance » dans ses
+              appareils.
+            </p>
+          ) : (
+            <ul className="cards remote-page__devices">
+              {others.map((d) => (
+                <li key={d.device.id} className="card" data-testid="remote-device-item">
+                  <div className="card__head">
+                    <strong>{d.device.name}</strong>
+                    <span className={d.online ? 'badge badge--ok' : 'badge'}>
+                      {d.online ? 'En ligne' : 'Hors ligne'}
+                    </span>
+                  </div>
+                  <p className="muted">
+                    {d.owner.fullName} (@{d.owner.username}) · {d.device.platform}
+                  </p>
+                  <div className="card__actions">
+                    <button
+                      type="button"
+                      className="button button--primary"
+                      disabled={!d.online || phase.kind !== 'idle'}
+                      onClick={() => void request(d)}
+                      data-testid="remote-request"
+                    >
+                      Demander le contrôle
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="muted">
-            {phase.kind === 'pending'
-              ? `En attente de l’accord de ${phase.session.host.user.fullName} sur son ordinateur.`
-              : 'Accord reçu, connexion à l’écran distant…'}
+            Le propriétaire doit accepter sur son ordinateur ; il peut choisir la vue seule et arrêter à tout
+            moment.
           </p>
-          <div className="card__actions">
-            <button type="button" className="button" onClick={() => void end()}>
-              Annuler
-            </button>
-          </div>
         </section>
-      ) : null}
+      </div>
 
-      <section aria-labelledby="remote-devices-title" className="stack">
-        <h2 id="remote-devices-title">Ordinateurs disponibles</h2>
-        {others.length === 0 ? (
-          <p className="muted">
-            Aucun ordinateur disponible. Le propriétaire doit vous avoir ajouté à ses personnes de confiance,
-            être connecté et avoir activé « Autoriser le contrôle à distance » dans ses appareils.
-          </p>
-        ) : (
-          <ul className="cards">
-            {others.map((d) => (
-              <li key={d.device.id} className="card" data-testid="remote-device-item">
-                <div className="card__head">
-                  <strong>{d.device.name}</strong>
-                  <span className={d.online ? 'badge badge--ok' : 'badge'}>
-                    {d.online ? 'En ligne' : 'Hors ligne'}
-                  </span>
-                </div>
-                <p className="muted">
-                  {d.owner.fullName} (@{d.owner.username}) · {d.device.platform}
-                </p>
-                <div className="card__actions">
-                  <button
-                    type="button"
-                    className="button button--primary"
-                    disabled={!d.online || phase.kind !== 'idle'}
-                    onClick={() => void request(d)}
-                    data-testid="remote-request"
-                  >
-                    Demander le contrôle
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="muted">
-          Le propriétaire doit accepter sur son ordinateur ; il peut choisir la vue seule et arrêter à tout
-          moment.
-        </p>
-      </section>
-
-      <section aria-labelledby="remote-history-title" className="stack">
-        <h2 id="remote-history-title">Historique</h2>
-        {history.length === 0 ? (
-          <p className="muted">Aucune session pour l’instant.</p>
-        ) : (
-          <ul className="cards" aria-label="Historique des sessions de bureau à distance">
-            {history.map((s) => (
-              <li key={s.id} className="card" data-testid="remote-history-item">
-                <div className="card__head">
-                  <strong>
-                    {s.myRole === 'CONTROLLER'
-                      ? `Vous → ${s.host.device.name}`
-                      : `${s.controller.user.fullName} → cet appareil (${s.host.device.name})`}
-                  </strong>
-                  <span className="badge">{STATUS[s.status]}</span>
-                </div>
-                <p className="muted">
-                  {new Date(s.requestedAt).toLocaleString('fr-FR', {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                  })}
-                  {s.permissions &&
-                    ` · ${s.permissions.allowMouse || s.permissions.allowKeyboard ? 'vue et contrôle' : 'vue seulement'}`}
-                  {s.endReason && ` · ${endReasonLabel(s.endReason)}`}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <aside className="remote-page__side">
+        <RemoteHistory history={history} onChanged={() => void reload()} />
+      </aside>
 
       {phase.kind === 'active' && (
         <RemoteViewer

@@ -152,6 +152,13 @@ export function createIpcHandlers({
     'auth:logout': () => auth.logout(),
     'auth:forgot-password': ({ email }) => auth.forgotPassword(email),
     'auth:reset-password': ({ token, password }) => auth.resetPassword(token, password),
+    'auth:change-password': async ({ currentPassword, newPassword }) => {
+      const r = await gateway.request('POST', '/auth/change-password', nothing, {
+        currentPassword,
+        newPassword,
+      });
+      return r.ok ? { ok: true, data: null } : r;
+    },
     'auth:resend-verification': async () => {
       const r = await gateway.request('POST', '/auth/verify-email/resend', z.object({ message: z.string() }));
       return r.ok ? { ok: true, data: null } : r;
@@ -492,6 +499,14 @@ export function createIpcHandlers({
         z.object({ session: remoteSessionSchema }),
       );
       return r.ok ? { ok: true, data: r.data.session } : r;
+    },
+    'remote:hide': async ({ sessionId }) => {
+      const r = await gateway.request('DELETE', `/remote-sessions/${enc(sessionId)}`, nothing);
+      return r.ok ? { ok: true, data: null } : r;
+    },
+    'remote:clear-history': async () => {
+      const r = await gateway.request('DELETE', '/remote-sessions', z.object({ removed: z.number().int() }));
+      return r.ok ? { ok: true, data: r.data.removed } : r;
     },
     'remote:trusted': async () => {
       const r = await gateway.request(

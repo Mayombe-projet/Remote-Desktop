@@ -46,6 +46,11 @@ export interface BureauBridge {
     logout(): Promise<IpcResponse<'auth:logout'>>;
     forgotPassword(email: string): Promise<IpcResponse<'auth:forgot-password'>>;
     resetPassword(token: string, password: string): Promise<IpcResponse<'auth:reset-password'>>;
+    /** Depuis le profil : ancien mot de passe exigé ; les autres appareils sont déconnectés. */
+    changePassword(
+      currentPassword: string,
+      newPassword: string,
+    ): Promise<IpcResponse<'auth:change-password'>>;
     resendVerification(): Promise<IpcResponse<'auth:resend-verification'>>;
     verifyMfa(method: MfaMethod, code: string): Promise<IpcResponse<'auth:mfa-verify'>>;
     sendMfaEmail(): Promise<IpcResponse<'auth:mfa-send-email'>>;
@@ -145,6 +150,10 @@ export interface BureauBridge {
     join(sessionId: string): Promise<IpcResponse<'remote:join'>>;
     terminate(sessionId: string): Promise<IpcResponse<'remote:terminate'>>;
     get(sessionId: string): Promise<IpcResponse<'remote:get'>>;
+    /** Retire une session terminée de mon historique (l'autre partie garde le sien). */
+    hide(sessionId: string): Promise<IpcResponse<'remote:hide'>>;
+    /** Vide mon historique ; renvoie le nombre de sessions retirées. */
+    clearHistory(): Promise<IpcResponse<'remote:clear-history'>>;
     /** Personnes autorisées à demander le contrôle de mes ordinateurs. */
     trusted(): Promise<IpcResponse<'remote:trusted'>>;
     trust(userId: string): Promise<IpcResponse<'remote:trust'>>;

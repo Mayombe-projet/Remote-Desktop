@@ -4,6 +4,7 @@ import { TextField } from '../../components/TextField';
 import { useAuth } from '../auth/AuthContext';
 import { apiErrors, type FieldErrors, zodFieldErrors } from '../auth/form-errors';
 import { AvatarEditor } from './AvatarEditor';
+import { PasswordSection } from './PasswordSection';
 import { PresenceSelect } from './PresenceSelect';
 import { SecuritySection } from './SecuritySection';
 
@@ -99,44 +100,45 @@ export function ProfileScreen() {
           <dt>Membre depuis</dt>
           <dd>{new Date(profile.createdAt).toLocaleDateString('fr-FR')}</dd>
         </dl>
+        <PasswordSection />
       </div>
 
-      <form className="form profile__edit" onSubmit={save} noValidate aria-label="Modifier le profil">
-        <TextField
-          label="Nom complet"
-          name="fullName"
-          value={form.fullName}
-          onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-          error={errors['fullName']}
-        />
-        <TextField
-          label="Message de statut"
-          name="statusMessage"
-          value={form.statusMessage}
-          maxLength={140}
-          placeholder="Ex. : En déplacement jusqu'à vendredi"
-          onChange={(e) => setForm((f) => ({ ...f, statusMessage: e.target.value }))}
-          error={errors['statusMessage']}
-          hint="Visible par les personnes avec qui vous échangez."
-        />
-        <PresenceSelect
-          label="Statut de présence"
-          value={form.presenceStatus}
-          onChange={(presenceStatus) => setForm((f) => ({ ...f, presenceStatus }))}
-        />
-        {message && (
-          <p
-            className={message.kind === 'ok' ? 'notice' : 'form__error'}
-            role={message.kind === 'ok' ? 'status' : 'alert'}
-          >
-            {message.text}
-          </p>
-        )}
-        <button className="button button--primary" type="submit" disabled={pending}>
-          {pending ? 'Enregistrement…' : 'Enregistrer'}
-        </button>
-      </form>
-      <div className="profile__security">
+      <div className="profile__column">
+        <form className="form profile__edit" onSubmit={save} noValidate aria-label="Modifier le profil">
+          <TextField
+            label="Nom complet"
+            name="fullName"
+            value={form.fullName}
+            onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+            error={errors['fullName']}
+          />
+          <TextField
+            label="Message de statut"
+            name="statusMessage"
+            value={form.statusMessage}
+            maxLength={140}
+            placeholder="Ex. : En déplacement jusqu'à vendredi"
+            onChange={(e) => setForm((f) => ({ ...f, statusMessage: e.target.value }))}
+            error={errors['statusMessage']}
+            hint="Visible par les personnes avec qui vous échangez."
+          />
+          <PresenceSelect
+            label="Statut de présence"
+            value={form.presenceStatus}
+            onChange={(presenceStatus) => setForm((f) => ({ ...f, presenceStatus }))}
+          />
+          {message && (
+            <p
+              className={message.kind === 'ok' ? 'notice' : 'form__error'}
+              role={message.kind === 'ok' ? 'status' : 'alert'}
+            >
+              {message.text}
+            </p>
+          )}
+          <button className="button button--primary" type="submit" disabled={pending}>
+            {pending ? 'Enregistrement…' : 'Enregistrer'}
+          </button>
+        </form>
         <SecuritySection emailVerified={profile.emailVerified} />
       </div>
     </div>

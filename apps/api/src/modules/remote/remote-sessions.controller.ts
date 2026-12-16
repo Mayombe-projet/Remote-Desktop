@@ -31,6 +31,18 @@ export class RemoteSessionsController {
     return { sessions: await this.remote.history(auth.userId) };
   }
 
+  /** Vide mon historique (sessions terminées) ; l'autre partie garde le sien. */
+  @Delete()
+  async clearHistory(@CurrentAuth() auth: AuthContext) {
+    return { removed: await this.remote.clearHistory(auth.userId) };
+  }
+
+  @Delete(':sessionId')
+  @HttpCode(204)
+  async hide(@CurrentAuth() auth: AuthContext, @id() sessionId: string): Promise<void> {
+    await this.remote.hide(auth.userId, sessionId);
+  }
+
   /** Appareils que l'utilisateur peut demander à contrôler. */
   @Get('devices')
   async devices(@CurrentAuth() auth: AuthContext) {

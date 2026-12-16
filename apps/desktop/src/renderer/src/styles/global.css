@@ -2522,10 +2522,13 @@ h3 {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-.profile__security {
-  grid-column: 1 / -1;
+/* Colonne de droite : modification du profil puis double authentification, l'une sous l'autre. */
+.profile__column {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
 }
-.profile__security .security {
+.profile__column .security {
   margin-top: 0;
 }
 .profile .presence-select {
@@ -2576,4 +2579,176 @@ h3 {
   .devices-page__side {
     position: static;
   }
+}
+
+/* ── Bureau à distance : ordinateurs à gauche, historique à droite ─────── */
+.remote-page {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: minmax(380px, 1.5fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 1240px;
+}
+.remote-page h2 {
+  font-size: var(--text-l);
+  margin: 0 0 12px;
+}
+.remote-page__notice {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.remote-page__main {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.remote-page__devices {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.remote-page__side {
+  position: sticky;
+  top: 24px;
+  min-width: 0;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+@media (max-width: 1060px) {
+  .remote-page {
+    grid-template-columns: 1fr;
+    max-width: 760px;
+  }
+  .remote-page__side {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* ── Profil : mot de passe ─────────────────────────────────────────────── */
+.password.security {
+  margin-top: 0;
+}
+.password .security__head {
+  align-items: center;
+}
+.password__intro {
+  flex: 1;
+  min-width: 0;
+}
+.password__intro p {
+  margin: 0;
+}
+.password .notice {
+  margin: 0;
+}
+.password__form {
+  display: grid;
+  gap: 14px;
+}
+.password__warn {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.password__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── Bureau à distance : historique filtrable ──────────────────────────── */
+.rhistory {
+  display: grid;
+  gap: 12px;
+}
+.rhistory__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rhistory__head h2 {
+  margin: 0;
+}
+.rhistory__filters {
+  display: grid;
+  gap: 8px;
+}
+.rhistory__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.rhistory__search:focus-within {
+  border-color: var(--accent);
+}
+.rhistory__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.rhistory__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rhistory__empty {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.rhistory__empty p {
+  margin: 0;
+}
+.rhistory__item {
+  position: relative;
+  padding-right: 44px;
+}
+.rhistory__remove {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.rhistory__item:hover .rhistory__remove,
+.rhistory__remove:focus-visible {
+  opacity: 1;
+}
+.rhistory__remove:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.rhistory__remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.remote-page__empty {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  max-width: 70ch;
 }

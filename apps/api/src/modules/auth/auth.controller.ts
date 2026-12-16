@@ -1,4 +1,5 @@
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   mfaChallengeRefSchema,
@@ -217,6 +218,17 @@ export class AuthController {
   ) {
     await this.auth.forgotPassword(body.email, meta);
     return { message: 'Si un compte correspond à cette adresse, un e-mail a été envoyé.' };
+  }
+
+  @limit(10)
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(changePasswordSchema)) body: z.output<typeof changePasswordSchema>,
+    @ReqMeta() meta: RequestMeta,
+  ): Promise<void> {
+    await this.auth.changePassword(auth, body.currentPassword, body.newPassword, meta);
   }
 
   @Public()
