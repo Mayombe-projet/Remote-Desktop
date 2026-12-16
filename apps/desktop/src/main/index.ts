@@ -12,6 +12,7 @@ import {
   dialog,
   globalShortcut,
   ipcMain,
+  Menu,
   nativeImage,
   nativeTheme,
   safeStorage,
@@ -534,6 +535,9 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId(app.isPackaged ? 'com.bureau-a-distance.desktop' : process.execPath);
 
   void app.whenReady().then(() => {
+    // Pas de barre de menus (File, Edit, View, Window) : toute l'interface est dans l'application.
+    // Copier, coller et annuler restent disponibles au clavier dans les champs de saisie.
+    Menu.setApplicationMenu(null);
     hardenSession();
     services = bootstrapServices();
     registerIpc(services);

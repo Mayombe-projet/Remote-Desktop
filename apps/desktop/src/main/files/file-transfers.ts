@@ -303,7 +303,9 @@ export class FileTransfers {
 
     const link = await this.deps.gateway.request(
       'GET',
-      `/files/${encodeURIComponent(fileId)}/download?inline=true`,
+      // L'API ne sert « inline » que les images sûres ; pour les autres types, les octets sont lus ici
+      // par le processus principal et jamais affichés tels quels : l'URL normale suffit.
+      `/files/${encodeURIComponent(fileId)}/download${image ? '?inline=true' : ''}`,
       downloadUrlSchema,
     );
     if (!link.ok) return link;

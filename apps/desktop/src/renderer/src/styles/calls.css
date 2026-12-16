@@ -549,6 +549,8 @@
 .call-log {
   display: grid;
   gap: 18px;
+  /* Les filtres ne collent pas au titre de la page. */
+  margin-top: 24px;
   max-width: 860px;
 }
 .call-log__bar {
