@@ -1,6 +1,8 @@
 import type { IconName } from '../components/Icon';
 
-export type SectionId = 'conversations' | 'calls' | 'files' | 'devices' | 'remote' | 'profile' | 'settings';
+import type { AppSection } from '@bureau/shared';
+
+export type SectionId = AppSection;
 
 export interface Section {
   id: SectionId;
@@ -14,6 +16,14 @@ export interface Section {
 }
 
 export const sections: readonly Section[] = [
+  {
+    id: 'dashboard',
+    icon: 'home',
+    label: 'Accueil',
+    shortcut: '0',
+    phase: '—',
+    description: 'Ce qui vous attend : messages non lus, appels manqués, appareils.',
+  },
   {
     id: 'conversations',
     icon: 'chat',
@@ -68,6 +78,6 @@ export const sections: readonly Section[] = [
     label: 'Paramètres',
     shortcut: '7',
     phase: '—',
-    description: 'Apparence et préférences.',
+    description: 'Apparence, notifications, conversations, appels et démarrage.',
   },
 ];

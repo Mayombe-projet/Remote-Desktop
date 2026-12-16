@@ -21,6 +21,8 @@ import {
   mfaStatusSchema,
   totpSetupSchema,
 } from '@bureau/shared';
+import type { NotificationCenter } from './notifications/notification-center';
+import type { AppSettingsStore } from './settings/app-settings';
 import { z } from 'zod';
 import type { ApiGateway } from './auth/api-gateway';
 import type { AuthManager } from './auth/auth-manager';
@@ -49,6 +51,8 @@ export interface HandlerDeps {
   /** Côté ordinateur contrôlé : validation et exécution des entrées, arrêt immédiat. */
   remoteHost: Pick<RemoteHost, 'handleInput' | 'stop'>;
   avatars: AvatarCache;
+  notifications: Pick<NotificationCenter, 'setContext' | 'test'>;
+  settings: AppSettingsStore;
 }
 
 const nothing = z.null();
@@ -72,6 +76,8 @@ export function createIpcHandlers({
   selectScreenSource,
   remoteHost,
   avatars,
+  notifications,
+  settings,
 }: HandlerDeps): IpcHandlers {
   return {
     'app:get-info': () => appInfo(),
@@ -79,6 +85,18 @@ export function createIpcHandlers({
     'app:update-check': () => updates.check(),
     'app:update-install': () => ({ restarting: updates.install() }),
     'theme:set': ({ mode }) => setTheme(mode),
+    'app:set-context': ({ section, conversationId }) => {
+      notifications.setContext(section, conversationId);
+      return null;
+    },
+    'settings:get': () => settings.get(),
+    'settings:update': (patch) => settings.update(patch),
+    'settings:reset': () => settings.reset(),
+    'notifications:mute': ({ conversationId, muted }) => settings.mute(conversationId, muted),
+    'notifications:test': () => {
+      notifications.test();
+      return null;
+    },
 
     'auth:register': (input) => auth.register(input),
     'auth:login': ({ identifier, password }) => auth.login(identifier, password),

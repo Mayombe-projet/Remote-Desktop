@@ -31,7 +31,47 @@ export interface FileTransferDeps {
   chooseSavePath(suggestedName: string): Promise<string | null>;
   emit(event: FileTransferEvent): void;
   fetch?: FetchFn;
+  /**
+   * Miniature PNG d'un document (PDF, Office, vidéo…) produite par le système, ou null. Absente
+   * dans les tests et sur les plateformes sans générateur de miniatures.
+   */
+  thumbnail?(bytes: Buffer, fileName: string): Promise<Buffer | null>;
 }
+
+/** Fichiers texte : on n'en lit que le début pour l'aperçu. */
+const TEXT_PREVIEW_BYTES = 4 * 1024;
+/** PDF : envoyés tels quels, le renderer dessine la première page (pdf.js, sans réseau). */
+const PDF_PREVIEW_MAX_BYTES = 15 * 1024 * 1024;
+/** Documents dont le système fournit une miniature (première page, image de la vidéo…). */
+const THUMBNAIL_MAX_BYTES = 25 * 1024 * 1024;
+const THUMBNAIL_EXTENSIONS = new Set([
+  'doc',
+  'docx',
+  'odt',
+  'rtf',
+  'xls',
+  'xlsx',
+  'ods',
+  'ppt',
+  'pptx',
+  'odp',
+  'mp4',
+  'mov',
+  'webm',
+  'mkv',
+  'avi',
+  'svg',
+  'bmp',
+  'tif',
+  'tiff',
+  'heic',
+]);
+const isTextLike = (mime: string) =>
+  mime.startsWith('text/') || ['application/json', 'application/xml'].includes(mime);
+const extensionOf = (name: string) => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+};
 
 const fail = (code: string, message: string): Result<never> => ({ ok: false, error: { code, message } });
 
@@ -230,28 +270,69 @@ export class FileTransfers {
     }
   }
 
-  /** Aperçu d'image borné en taille, renvoyé en base64 (le renderer n'accède pas au stockage). */
+  /** Aperçus déjà calculés (miniatures et extraits de texte, petits) : évite de retélécharger. */
+  private readonly previews = new Map<string, { mimeType: string; base64: string }>();
+
+  /**
+   * Aperçu renvoyé en base64 (le renderer n'accède pas au stockage) :
+   *  - images sûres, telles quelles, bornées en taille ;
+   *  - fichiers texte : leurs premiers octets ;
+   *  - documents et vidéos : miniature PNG fournie par le système, si disponible.
+   */
   async preview(fileId: string): Promise<Result<{ mimeType: string; base64: string }>> {
+    const cached = this.previews.get(fileId);
+    if (cached) return { ok: true, data: cached };
     const meta = await this.deps.gateway.request(
       'GET',
       `/files/${encodeURIComponent(fileId)}`,
       z.object({ file: fileSchema }),
     );
     if (!meta.ok) return meta;
-    const { mimeType, sizeBytes } = meta.data.file;
-    if (!(PREVIEWABLE_IMAGE_TYPES as readonly string[]).includes(mimeType) || sizeBytes > PREVIEW_MAX_BYTES) {
-      return fail('NO_PREVIEW', 'Aperçu indisponible.');
-    }
+    const { mimeType, sizeBytes, displayName } = meta.data.file;
+    const image =
+      (PREVIEWABLE_IMAGE_TYPES as readonly string[]).includes(mimeType) && sizeBytes <= PREVIEW_MAX_BYTES;
+    const text = isTextLike(mimeType);
+    const pdf =
+      (mimeType === 'application/pdf' || extensionOf(displayName) === 'pdf') &&
+      sizeBytes <= PDF_PREVIEW_MAX_BYTES;
+    const thumb =
+      !!this.deps.thumbnail &&
+      THUMBNAIL_EXTENSIONS.has(extensionOf(displayName)) &&
+      sizeBytes <= THUMBNAIL_MAX_BYTES;
+    if (!image && !text && !pdf && !thumb) return fail('NO_PREVIEW', 'Aperçu indisponible.');
+
     const link = await this.deps.gateway.request(
       'GET',
       `/files/${encodeURIComponent(fileId)}/download?inline=true`,
       downloadUrlSchema,
     );
     if (!link.ok) return link;
-    const res = await this.fetchFn(link.data.url);
-    const bytes = Buffer.from(await res.arrayBuffer());
-    if (!res.ok || bytes.length > PREVIEW_MAX_BYTES) return fail('NO_PREVIEW', 'Aperçu indisponible.');
-    return { ok: true, data: { mimeType, base64: bytes.toString('base64') } };
+    const res = await this.fetchFn(
+      link.data.url,
+      text ? { headers: { Range: `bytes=0-${TEXT_PREVIEW_BYTES - 1}` } } : undefined,
+    );
+    if (!res.ok) return fail('NO_PREVIEW', 'Aperçu indisponible.');
+    let bytes = Buffer.from(await res.arrayBuffer());
+
+    let data: { mimeType: string; base64: string };
+    if (image) {
+      if (bytes.length > PREVIEW_MAX_BYTES) return fail('NO_PREVIEW', 'Aperçu indisponible.');
+      data = { mimeType, base64: bytes.toString('base64') };
+    } else if (pdf) {
+      // Pas de mise en cache : les octets peuvent peser plusieurs Mo.
+      return { ok: true, data: { mimeType: 'application/pdf', base64: bytes.toString('base64') } };
+    } else if (text) {
+      bytes = bytes.subarray(0, TEXT_PREVIEW_BYTES);
+      data = { mimeType: 'text/plain', base64: bytes.toString('base64') };
+    } else {
+      const png = await (this.deps.thumbnail?.(bytes, displayName) ?? Promise.resolve(null)).catch(
+        () => null,
+      );
+      if (!png?.length) return fail('NO_PREVIEW', 'Aperçu indisponible.');
+      data = { mimeType: 'image/png', base64: png.toString('base64') };
+    }
+    if (!image) this.previews.set(fileId, data);
+    return { ok: true, data };
   }
 
   private async put(

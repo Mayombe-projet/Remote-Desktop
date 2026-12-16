@@ -6,6 +6,7 @@ import './styles/chat.css';
 import './styles/files.css';
 import './styles/calls.css';
 import './styles/remote.css';
+import './styles/dashboard.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Élément #root introuvable');

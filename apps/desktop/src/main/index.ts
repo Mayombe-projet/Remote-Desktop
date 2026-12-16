@@ -1,8 +1,9 @@
-import { hostname, release } from 'node:os';
+import { hostname, release, tmpdir } from 'node:os';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { RendererEvent } from '@bureau/shared';
+import type { AppSettings, RendererEvent } from '@bureau/shared';
 import {
   BrowserWindow,
   app,
@@ -11,6 +12,7 @@ import {
   dialog,
   globalShortcut,
   ipcMain,
+  nativeImage,
   nativeTheme,
   safeStorage,
   screen,
@@ -20,10 +22,12 @@ import {
 import { ApiClient } from './auth/api-client';
 import { ApiGateway } from './auth/api-gateway';
 import { AvatarCache } from './users/avatar-cache';
+import { NotificationCenter } from './notifications/notification-center';
+import { AppSettingsStore } from './settings/app-settings';
 import { AuthManager } from './auth/auth-manager';
 import { getInstallationId } from './auth/installation';
 import { EncryptedFileStore } from './auth/secret-store';
-import { FileTransfers } from './files/file-transfers';
+import { FileTransfers, safeFileName } from './files/file-transfers';
 import { isMediaPermissionAllowed, ScreenChoice } from './media/media-permissions';
 import { createIpcDispatcher, makeSenderCheck } from './ipc-dispatcher';
 import { createIpcHandlers } from './ipc-handlers';
@@ -58,6 +62,8 @@ let indicatorWindow: BrowserWindow | null = null;
 /** Arrêt d'urgence du bureau à distance : Ctrl+Alt+Fin, même quand l'application n'a pas le focus. */
 const STOP_SHORTCUT = 'Control+Alt+End';
 const forceRelay = process.env['BUREAU_FORCE_RELAY'] === '1';
+/** Argument ajouté au lancement automatique à l'ouverture de session Windows. */
+const LAUNCHED_AT_LOGIN_ARG = '--launched-at-login';
 
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -77,10 +83,19 @@ function createMainWindow(): BrowserWindow {
       allowRunningInsecureContent: false,
       webviewTag: false,
       spellcheck: true,
+      // Sonnerie des appels entrants sans clic préalable.
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
 
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    // Lancement automatique avec « démarrer réduit » : la fenêtre reste dans la barre des tâches.
+    const quiet =
+      process.argv.includes(LAUNCHED_AT_LOGIN_ARG) && services?.settings.get().system.startMinimized;
+    if (quiet) win.showInactive();
+    if (quiet) win.minimize();
+    else win.show();
+  });
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
   });
@@ -106,8 +121,40 @@ function sendToRenderer(event: RendererEvent): void {
   if (wc && !wc.isDestroyed() && isTrustedSender(wc.getURL())) wc.send(EVENT_CHANNEL, event);
 }
 
+/** Préférences appliquées par le système : thème natif et lancement à l'ouverture de session. */
+/**
+ * Miniature fournie par le système (Explorateur Windows, Quick Look sur macOS) : première page d'un
+ * PDF ou d'un document, image d'une vidéo. Le fichier ne passe que par un dossier temporaire.
+ */
+async function systemThumbnail(bytes: Buffer, fileName: string): Promise<Buffer | null> {
+  const dir = await mkdtemp(join(tmpdir(), 'bureau-apercu-'));
+  const path = join(dir, safeFileName(fileName));
+  try {
+    await writeFile(path, bytes);
+    const image = await nativeImage.createThumbnailFromPath(path, { width: 560, height: 560 });
+    return image.isEmpty() ? null : image.toPNG();
+  } catch {
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+function applySystemSettings(s: AppSettings): void {
+  nativeTheme.themeSource = s.appearance.theme;
+  if (app.isPackaged && process.platform !== 'linux') {
+    app.setLoginItemSettings({ openAtLogin: s.system.launchAtLogin, args: [LAUNCHED_AT_LOGIN_ARG] });
+  }
+}
+
 function bootstrapServices() {
   const userData = app.getPath('userData');
+  const settings = new AppSettingsStore(join(userData, 'settings.json'));
+  applySystemSettings(settings.get());
+  settings.onChange((s) => {
+    applySystemSettings(s);
+    sendToRenderer({ type: 'settings:changed', payload: s });
+  });
   const installationId = getInstallationId(join(userData, 'installation.json'));
   const api = new ApiClient(API_URL);
   const auth = new AuthManager(
@@ -132,6 +179,7 @@ function bootstrapServices() {
     onUnauthorized: () => auth.expire(),
     emit: sendToRenderer,
     onEvent: (event) => {
+      notifications.handle(event);
       if (event.type === 'user:email-verified') auth.markEmailVerified(event.payload.userId);
       else if (event.type === 'remote:request') void remoteHost.onRequest(event.payload.session);
       else if (event.type === 'remote:terminated') remoteHost.onTerminated(event.payload.sessionId);
@@ -183,6 +231,7 @@ function bootstrapServices() {
       return r.canceled ? null : (r.filePath ?? null);
     },
     emit: (payload) => sendToRenderer({ type: 'file:transfer', payload }),
+    thumbnail: process.platform === 'linux' ? undefined : systemThumbnail,
   });
 
   // Le temps réel suit l'état de la session.
@@ -210,7 +259,14 @@ function bootstrapServices() {
   });
 
   const avatars = new AvatarCache(gateway);
-  return { auth, gateway, realtime, transfers, remoteHost, updates, avatars };
+  const notifications = new NotificationCenter({
+    window: () => mainWindow,
+    settings,
+    gateway,
+    myUserId: () => auth.currentUserId,
+    navigate: (target) => sendToRenderer({ type: 'app:navigate', payload: target }),
+  });
+  return { auth, gateway, realtime, transfers, remoteHost, updates, avatars, notifications, settings };
 }
 
 /**
@@ -341,7 +397,7 @@ function registerIpc(services: ReturnType<typeof bootstrapServices>): void {
         electron: process.versions.electron,
       }),
       setTheme: (mode) => {
-        nativeTheme.themeSource = mode;
+        services.settings.update({ appearance: { theme: mode } });
         return { shouldUseDarkColors: nativeTheme.shouldUseDarkColors };
       },
       copyText: (text) => clipboard.writeText(text),
@@ -473,14 +529,22 @@ if (!app.requestSingleInstanceLock()) {
     contents.on('will-attach-webview', (event) => event.preventDefault());
   });
 
+  // Windows n'affiche les notifications que pour une application identifiée (même valeur qu'à l'installation).
+  if (process.platform === 'win32')
+    app.setAppUserModelId(app.isPackaged ? 'com.bureau-a-distance.desktop' : process.execPath);
+
   void app.whenReady().then(() => {
     hardenSession();
     services = bootstrapServices();
     registerIpc(services);
     mainWindow = createMainWindow();
+    services.notifications.attach(mainWindow);
     services.updates.start();
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) mainWindow = createMainWindow();
+      if (BrowserWindow.getAllWindows().length === 0) {
+        mainWindow = createMainWindow();
+        services?.notifications.attach(mainWindow);
+      }
     });
     app.on('before-quit', () => {
       services?.updates.stop();

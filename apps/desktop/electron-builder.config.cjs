@@ -38,8 +38,9 @@ module.exports = {
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
-    // Les données locales (session chiffrée, identifiant d'installation) sont supprimées à la désinstallation.
-    deleteAppDataOnUninstall: true,
+    // Les données locales (session chiffrée, préférences, identifiant d'installation) sont conservées :
+    // une réinstallation ou une mise à jour ne déconnecte pas l'utilisateur et garde ses réglages.
+    deleteAppDataOnUninstall: false,
     shortcutName: 'Bureau à Distance',
   },
   publish: process.env.MAIN_VITE_UPDATE_URL

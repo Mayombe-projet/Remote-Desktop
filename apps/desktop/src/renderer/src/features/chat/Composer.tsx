@@ -1,8 +1,50 @@
 import { MESSAGE_MAX_LENGTH, type Message } from '@bureau/shared';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/Icon';
+import { useSettings } from '../settings/SettingsContext';
+import { drafts } from './pins';
 
 const TYPING_REFRESH_MS = 3_000;
 const TYPING_IDLE_MS = 4_000;
+
+const EMOJIS = [
+  '😀',
+  '😄',
+  '😁',
+  '😉',
+  '😊',
+  '😍',
+  '🤗',
+  '🤔',
+  '😅',
+  '😂',
+  '🙂',
+  '😎',
+  '😢',
+  '😮',
+  '😴',
+  '🙄',
+  '👍',
+  '👎',
+  '👏',
+  '🙏',
+  '💪',
+  '👋',
+  '🤝',
+  '✌️',
+  '❤️',
+  '🔥',
+  '🎉',
+  '✅',
+  '❌',
+  '⚠️',
+  '💡',
+  '📌',
+  '📎',
+  '📅',
+  '⏰',
+  '☕',
+];
 
 interface Props {
   conversationId: string;
@@ -16,8 +58,8 @@ interface Props {
 }
 
 /**
- * Zone de saisie : Entrée envoie, Maj+Entrée insère un retour à la ligne, Échap annule une réponse ou
- * une modification. Signale « en train d'écrire » au plus toutes les 3 s, et l'arrêt après 4 s d'inactivité.
+ * Zone de saisie. Selon les préférences : Entrée ou Ctrl+Entrée envoie, « en train d'écrire »
+ * partagé ou non, brouillon conservé par conversation. Échap annule une réponse ou une modification.
  */
 export function Composer({
   conversationId,
@@ -28,7 +70,10 @@ export function Composer({
   onSaveEdit,
   onAttach,
 }: Props) {
-  const [text, setText] = useState('');
+  const { settings } = useSettings();
+  const { enterToSend, shareTyping, keepDrafts } = settings.chat;
+  const [text, setText] = useState(() => (keepDrafts ? drafts.get(conversationId) : ''));
+  const [emojis, setEmojis] = useState(false);
   const lastTypingSent = useRef(0);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -43,7 +88,7 @@ export function Composer({
   };
 
   useEffect(() => {
-    setText(editing?.body ?? '');
+    if (editing) setText(editing.body ?? '');
     input.current?.focus();
   }, [editing]);
 
@@ -51,12 +96,25 @@ export function Composer({
     input.current?.focus();
   }, [replyTo]);
 
+  // Brouillon : enregistré à chaque frappe (hors modification d'un message existant).
+  useEffect(() => {
+    if (keepDrafts && !editing) drafts.set(conversationId, text);
+  }, [text, conversationId, keepDrafts, editing]);
+
+  // Hauteur ajustée au contenu (jusqu'à 8 lignes environ).
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [text]);
+
   // Changement de conversation ou démontage : on signale l'arrêt de la saisie.
   useEffect(() => () => stopTyping(), [conversationId]);
 
   function onChange(value: string) {
     setText(value);
-    if (editing) return;
+    if (editing || !shareTyping) return;
     if (!value.trim()) return stopTyping();
     const now = Date.now();
     if (now - lastTypingSent.current > TYPING_REFRESH_MS) {
@@ -73,17 +131,35 @@ export function Composer({
     if (editing) onSaveEdit(editing, body);
     else onSend(body);
     setText('');
+    if (!editing) drafts.set(conversationId, '');
+    setEmojis(false);
     stopTyping();
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    const sendKey = enterToSend ? !e.shiftKey && !e.ctrlKey : e.ctrlKey || e.metaKey;
+    if (e.key === 'Enter' && sendKey) {
       e.preventDefault();
       submit();
     } else if (e.key === 'Escape' && (replyTo || editing)) {
       onCancelContext();
-      setText('');
+      if (editing) setText('');
+    } else if (e.key === 'ArrowUp' && !text && !editing) {
+      // Flèche haut dans un champ vide : modifier mon dernier message (comme dans la plupart des messageries).
+      input.current?.dispatchEvent(new CustomEvent('bureau:edit-last', { bubbles: true }));
     }
+  }
+
+  function insert(emoji: string) {
+    const el = input.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    const next = text.slice(0, start) + emoji + text.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + emoji.length, start + emoji.length);
+    });
   }
 
   const context = editing
@@ -91,46 +167,91 @@ export function Composer({
     : replyTo
       ? `Réponse à ${replyTo.sender.fullName}`
       : null;
+  const remaining = MESSAGE_MAX_LENGTH - text.length;
 
   return (
     <div className="composer">
       {context && (
         <div className="composer__context">
-          <span>
+          <Icon name={editing ? 'edit' : 'reply'} size={16} />
+          <span className="composer__context-text">
             <strong>{context}</strong>
-            {replyTo && !editing && <span className="muted"> — {replyTo.body?.slice(0, 80)}</span>}
+            {replyTo && !editing && <span className="muted">{replyTo.body?.slice(0, 120)}</span>}
           </span>
           <button
             type="button"
-            className="link"
+            className="composer__icon"
+            aria-label="Annuler"
+            title="Annuler (Échap)"
             onClick={() => {
               onCancelContext();
-              setText('');
+              if (editing) setText('');
             }}
           >
-            Annuler
+            <Icon name="close" size={16} />
           </button>
+        </div>
+      )}
+      {emojis && (
+        <div className="composer__emojis" role="group" aria-label="Insérer un emoji">
+          {EMOJIS.map((e) => (
+            <button key={e} type="button" onClick={() => insert(e)}>
+              {e}
+            </button>
+          ))}
         </div>
       )}
       <div className="composer__row">
         {!editing && (
-          <button type="button" className="button" onClick={onAttach} title="Joindre un fichier">
-            Joindre
+          <button
+            type="button"
+            className="composer__icon"
+            onClick={onAttach}
+            aria-label="Joindre"
+            title="Joindre un fichier"
+          >
+            <Icon name="paperclip" size={18} />
           </button>
         )}
+        <button
+          type="button"
+          className="composer__icon"
+          aria-label="Emojis"
+          title="Emojis"
+          aria-expanded={emojis}
+          onClick={() => setEmojis((v) => !v)}
+        >
+          <Icon name="smile" size={18} />
+        </button>
         <textarea
           ref={input}
           aria-label="Message"
-          placeholder="Écrire un message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
-          rows={2}
+          placeholder={
+            enterToSend
+              ? 'Écrire un message… (Maj+Entrée pour aller à la ligne)'
+              : 'Écrire un message… (Ctrl+Entrée pour envoyer)'
+          }
+          rows={1}
           maxLength={MESSAGE_MAX_LENGTH}
           value={text}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           onBlur={stopTyping}
         />
-        <button type="button" className="button button--primary" onClick={submit} disabled={!text.trim()}>
-          {editing ? 'Enregistrer' : 'Envoyer'}
+        {remaining < 200 && (
+          <span className={`composer__count ${remaining < 20 ? 'composer__count--low' : ''}`}>
+            {remaining}
+          </span>
+        )}
+        <button
+          type="button"
+          className="composer__send"
+          onClick={submit}
+          disabled={!text.trim()}
+          aria-label={editing ? 'Enregistrer' : 'Envoyer'}
+          title={editing ? 'Enregistrer la modification' : 'Envoyer'}
+        >
+          <Icon name={editing ? 'check' : 'send'} size={18} />
         </button>
       </div>
     </div>

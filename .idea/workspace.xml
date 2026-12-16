@@ -6,14 +6,46 @@
   <component name="ChangeListManager">
     <list default="true" id="8ca837fa-739f-4752-b28a-167aeb279735" name="Changes" comment="version amélioré: 15-12-2026">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/bridge.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/bridge.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/calls.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/calls.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/chat.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/chat.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/files.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/files.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/support.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/support.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/electron-builder.config.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/electron-builder.config.cjs" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/remote/RemoteHostAgent.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/remote/RemoteHostAgent.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/ipc-handlers.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/ipc-handlers.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/preload/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/preload/api.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/preload/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/preload/index.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/App.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/App.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/Shell.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/Shell.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/navigation.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/navigation.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/Icon.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/Icon.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/Sidebar.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/components/Sidebar.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/auth/AuthContext.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/auth/AuthContext.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/CallContext.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/CallContext.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/CallView.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/CallView.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/CallsScreen.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/CallsScreen.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/IncomingCallDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/IncomingCallDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/Composer.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/Composer.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/ConversationView.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/ConversationView.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/ConversationsScreen.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/ConversationsScreen.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/MessageItem.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/MessageItem.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/chat-state.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/chat/chat-state.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/settings/SettingsPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/settings/SettingsPanel.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/main.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/main.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/calls.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/calls.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/chat.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/chat.css" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/global.css" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/styles/global.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/packages/shared/src/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/packages/shared/src/index.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/packages/shared/src/ipc/channels.ts" beforeDir="false" afterPath="$PROJECT_DIR$/packages/shared/src/ipc/channels.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="EmbeddingIndexingInfo">
+    <option name="cachedIndexableFilesCount" value="77" />
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />

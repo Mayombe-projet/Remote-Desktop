@@ -104,6 +104,8 @@ export async function launchAs(
   await page.getByLabel('Mot de passe').fill(PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByTestId('realtime-status')).toHaveText('Connecté');
+  // L'application s'ouvre sur l'Accueil ; les scénarios partent de la messagerie.
+  await page.getByRole('button', { name: /^Conversations/ }).click();
   return { app, page };
 }
 

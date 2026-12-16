@@ -1,8 +1,15 @@
 import { type ConversationDetail, deliveryStatus, type Message, type Reaction } from '@bureau/shared';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Avatar } from '../../components/Avatar';
+import { Icon } from '../../components/Icon';
+import { useSettings } from '../settings/SettingsContext';
+import { ForwardDialog } from './ForwardDialog';
+import { usePins } from './pins';
 import { useRendererEvents } from '../../hooks/useRendererEvents';
 import {
   applyReceipt,
+  dayLabel,
+  isContinuation,
   markDeleted,
   mergeLatest,
   type PendingMessage,
@@ -14,7 +21,7 @@ import { useCalls } from '../calls/CallContext';
 import { TransferList, useTransfers } from '../files/Transfers';
 import { Composer } from './Composer';
 import { GroupPanel } from './GroupPanel';
-import { MessageItem } from './MessageItem';
+import { MessageItem, Ticks } from './MessageItem';
 
 const TYPING_TIMEOUT_MS = 6_000;
 
@@ -35,6 +42,16 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [panel, setPanel] = useState(false);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  const [hit, setHit] = useState(0);
+  const [newBelow, setNewBelow] = useState(0);
+  /** Dernière lecture au moment de l'ouverture : position du séparateur « Nouveaux messages ». */
+  const [readMark, setReadMark] = useState<string | null | undefined>(undefined);
+  const { settings, mute } = useSettings();
+  const { pins, toggle: togglePin } = usePins();
   const transfers = useTransfers();
   const calls = useCalls();
   const listRef = useRef<HTMLDivElement>(null);
@@ -43,10 +60,14 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
 
   const loadDetail = useCallback(async () => {
     const r = await window.bureau.conversations.get(conversationId);
-    if (r.ok) setConversation(r.data);
-    else if (r.error.code === 'NOT_FOUND') onGone();
+    if (r.ok) {
+      setConversation(r.data);
+      setReadMark((mark) =>
+        mark !== undefined ? mark : (r.data.members.find((m) => m.user.id === myId)?.lastReadAt ?? null),
+      );
+    } else if (r.error.code === 'NOT_FOUND') onGone();
     else setError(r.error.message);
-  }, [conversationId, onGone]);
+  }, [conversationId, onGone, myId]);
 
   // Chargement initial (et à chaque changement de conversation).
   useEffect(() => {
@@ -57,6 +78,9 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
     setEditing(null);
     setTyping({});
     setPanel(false);
+    setReadMark(undefined);
+    setSearchOpen(false);
+    setTerm('');
     stickToBottom.current = true;
     void loadDetail();
     void window.bureau.messages.list(conversationId).then((r) => {
@@ -85,6 +109,56 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
       el.scrollTop = el.scrollHeight;
     }
   }, [messages, pending]);
+
+  // Toast éphémère (copie, transfert).
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2_500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Recherche dans le fil : messages chargés dont le texte contient le terme, du plus récent au plus ancien.
+  const hits = useMemo(() => {
+    const t = term.trim().toLocaleLowerCase('fr');
+    if (t.length < 2) return [];
+    return messages
+      .filter((m) => !m.deletedAt && (m.body ?? '').toLocaleLowerCase('fr').includes(t))
+      .map((m) => m.id)
+      .reverse();
+  }, [messages, term]);
+  const currentHit = hits[Math.min(hit, hits.length - 1)];
+  useEffect(() => {
+    if (!currentHit) return;
+    stickToBottom.current = false;
+    listRef.current
+      ?.querySelector(`[data-message-id="${currentHit}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [currentHit]);
+
+  // Ctrl+F : recherche dans la conversation.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Flèche haut dans un champ vide : modifier mon dernier message.
+  useEffect(() => {
+    const onEditLast = () => {
+      const mine = [...messages].reverse().find((m) => m.sender.id === myId && !m.deletedAt && m.body);
+      if (mine) {
+        setReplyTo(null);
+        setEditing(mine);
+      }
+    };
+    window.addEventListener('bureau:edit-last', onEditLast);
+    return () => window.removeEventListener('bureau:edit-last', onEditLast);
+  }, [messages, myId]);
 
   // Accusé de lecture : dès qu'un message d'un autre membre est affiché alors que la fenêtre a le focus.
   const last = messages.at(-1);
@@ -147,6 +221,8 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
         const m = event.payload.message;
         if (m.conversationId !== conversationId) return;
         setMessages((list) => upsertMessage(list, m));
+        if (event.type === 'message:new' && !stickToBottom.current && m.sender.id !== myId)
+          setNewBelow((n) => n + 1);
         if (event.type === 'message:new')
           setTyping((t) => Object.fromEntries(Object.entries(t).filter(([id]) => id !== m.sender.id)));
         return;
@@ -255,51 +331,166 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
     .map((id) => conversation.members.find((m) => m.user.id === id)?.user.fullName)
     .filter(Boolean);
   const presence = conversation.peer?.presence;
+  const pinned = pins.includes(conversationId);
+  const isMuted = settings.notifications.mutedConversations.includes(conversationId);
 
   return (
     <section className="thread" aria-labelledby="thread-title">
       <header className="thread__head">
-        <div>
+        {conversation.peer ? (
+          <Avatar user={conversation.peer} size={38} />
+        ) : (
+          <span className="conv-item__group thread__group-icon" aria-hidden="true">
+            <Icon name="users" size={18} />
+          </span>
+        )}
+        <div className="thread__identity">
           <h2 id="thread-title">{conversation.title}</h2>
-          <p className="muted">
-            {conversation.type === 'GROUP'
-              ? `${conversation.memberCount} membres`
-              : presence
-                ? presence.online
-                  ? 'En ligne'
-                  : 'Hors ligne'
-                : ''}
+          <p className="thread__presence">
+            {conversation.type === 'GROUP' ? (
+              `${conversation.memberCount} membres`
+            ) : presence ? (
+              <>
+                <span className={`dot ${presence.online ? 'dot--on' : ''}`} aria-hidden="true" />
+                {presence.online ? 'En ligne' : 'Hors ligne'}
+              </>
+            ) : (
+              ''
+            )}
           </p>
         </div>
         <div className="thread__head-actions">
           <button
             type="button"
-            className="button"
-            disabled={calls.active !== null}
-            onClick={() => void calls.startCall(conversationId, 'AUDIO')}
+            className="thread__tool"
+            aria-label="Rechercher dans la conversation"
+            title="Rechercher (Ctrl+F)"
+            aria-pressed={searchOpen}
+            onClick={() => setSearchOpen((v) => !v)}
           >
-            Appel audio
+            <Icon name="search" size={18} />
           </button>
           <button
             type="button"
-            className="button"
-            disabled={calls.active !== null}
-            onClick={() => void calls.startCall(conversationId, 'VIDEO')}
+            className="thread__tool"
+            aria-label={pinned ? 'Désépingler la conversation' : 'Épingler la conversation'}
+            title={pinned ? 'Désépingler' : 'Épingler en haut de la liste'}
+            aria-pressed={pinned}
+            onClick={() => togglePin(conversationId)}
           >
-            Appel vidéo
+            <Icon name="pin" size={18} />
+          </button>
+          <button
+            type="button"
+            className="thread__tool"
+            aria-label={isMuted ? 'Réactiver les notifications' : 'Mettre en sourdine'}
+            title={isMuted ? 'Réactiver les notifications' : 'Mettre en sourdine (plus de notifications)'}
+            aria-pressed={isMuted}
+            onClick={() => void mute(conversationId, !isMuted)}
+          >
+            <Icon name={isMuted ? 'bellOff' : 'bell'} size={18} />
           </button>
           {conversation.type === 'GROUP' && (
             <button
               type="button"
-              className="button"
+              className="thread__tool"
+              aria-label="Gérer le groupe"
+              title="Membres et réglages du groupe"
               onClick={() => setPanel((v) => !v)}
               aria-expanded={panel}
             >
-              Gérer le groupe
+              <Icon name="users" size={18} />
             </button>
           )}
+          <span className="thread__sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="thread__call"
+            aria-label="Appel audio"
+            title="Appel audio"
+            disabled={calls.active !== null}
+            onClick={() => void calls.startCall(conversationId, 'AUDIO')}
+          >
+            <Icon name="phone" size={18} />
+          </button>
+          <button
+            type="button"
+            className="thread__call"
+            aria-label="Appel vidéo"
+            title="Appel vidéo"
+            disabled={calls.active !== null}
+            onClick={() => void calls.startCall(conversationId, 'VIDEO')}
+          >
+            <Icon name="video" size={18} />
+          </button>
         </div>
       </header>
+
+      {searchOpen && (
+        <div className="thread__search" role="search">
+          <Icon name="search" size={16} />
+          <input
+            autoFocus
+            type="search"
+            placeholder="Rechercher dans les messages chargés"
+            aria-label="Texte à rechercher"
+            value={term}
+            onChange={(e) => {
+              setTerm(e.target.value);
+              setHit(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter')
+                setHit((h) => (hits.length ? (h + (e.shiftKey ? -1 + hits.length : 1)) % hits.length : 0));
+              if (e.key === 'Escape') {
+                setSearchOpen(false);
+                setTerm('');
+              }
+            }}
+          />
+          <span className="thread__search-count" aria-live="polite">
+            {term.trim().length < 2
+              ? ''
+              : hits.length === 0
+                ? 'Aucun résultat'
+                : `${Math.min(hit, hits.length - 1) + 1} sur ${hits.length}`}
+          </span>
+          <button
+            type="button"
+            className="thread__tool"
+            aria-label="Résultat plus ancien"
+            disabled={hits.length < 2}
+            onClick={() => setHit((h) => (h + 1) % hits.length)}
+          >
+            <Icon name="upload" size={16} />
+          </button>
+          <button
+            type="button"
+            className="thread__tool"
+            aria-label="Résultat plus récent"
+            disabled={hits.length < 2}
+            onClick={() => setHit((h) => (h - 1 + hits.length) % hits.length)}
+          >
+            <Icon name="download" size={16} />
+          </button>
+          {nextBefore && (
+            <button type="button" className="link" onClick={() => void loadOlder()}>
+              Chercher plus loin
+            </button>
+          )}
+          <button
+            type="button"
+            className="thread__tool"
+            aria-label="Fermer la recherche"
+            onClick={() => {
+              setSearchOpen(false);
+              setTerm('');
+            }}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
 
       <div
         className="thread__messages"
@@ -307,6 +498,7 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+          if (stickToBottom.current) setNewBelow(0);
         }}
       >
         {nextBefore && (
@@ -315,39 +507,77 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
           </button>
         )}
         {messages.length === 0 && pending.length === 0 && (
-          <p className="muted thread__empty">Aucun message. Écrivez le premier !</p>
+          <div className="thread__empty">
+            {conversation.peer && <Avatar user={conversation.peer} size={64} />}
+            <p>
+              {conversation.type === 'GROUP'
+                ? `Début du groupe ${conversation.title}.`
+                : `Début de votre conversation avec ${conversation.title}.`}
+            </p>
+            <p className="muted">Les messages sont conservés et synchronisés sur tous vos appareils.</p>
+          </div>
         )}
         <ul className="msg-list" aria-label="Messages" aria-live="polite">
-          {messages.map((m, i) => (
-            <MessageItem
-              key={m.id}
-              message={m}
-              mine={m.sender.id === myId}
-              canModerate={canModerate}
-              showSender={conversation.type === 'GROUP' && messages[i - 1]?.sender.id !== m.sender.id}
-              status={m.sender.id === myId ? deliveryStatus(m, conversation.members) : null}
-              onReply={(msg) => {
-                setEditing(null);
-                setReplyTo(msg);
-              }}
-              onEdit={(msg) => {
-                setReplyTo(null);
-                setEditing(msg);
-              }}
-              onDelete={(msg) => {
-                if (window.confirm('Supprimer ce message pour tout le monde ?')) {
-                  void run(window.bureau.messages.remove(msg.id), () =>
-                    setMessages((list) => markDeleted(list, msg.id, new Date().toISOString())),
-                  );
-                }
-              }}
-              onReact={(msg, emoji: Reaction, add) =>
-                void run(window.bureau.messages.react(msg.id, emoji, add), (updated) =>
-                  setMessages((list) => upsertMessage(list, updated)),
-                )
-              }
-            />
-          ))}
+          {messages.map((m, i) => {
+            const prev = messages[i - 1];
+            const newDay =
+              !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+            const unreadStart =
+              readMark !== undefined &&
+              m.sender.id !== myId &&
+              (readMark === null || m.createdAt > readMark) &&
+              (!prev || prev.sender.id === myId || (readMark !== null && prev.createdAt <= readMark));
+            const first = newDay || unreadStart || !settings.chat.groupMessages || !isContinuation(prev, m);
+            return (
+              <Fragment key={m.id}>
+                {newDay && (
+                  <li className="thread__day" role="separator">
+                    <span>{dayLabel(m.createdAt)}</span>
+                  </li>
+                )}
+                {unreadStart && (
+                  <li className="thread__unread" role="separator">
+                    <span>Nouveaux messages</span>
+                  </li>
+                )}
+                <MessageItem
+                  message={m}
+                  mine={m.sender.id === myId}
+                  canModerate={canModerate}
+                  first={first}
+                  showSender={conversation.type === 'GROUP'}
+                  showTime={settings.chat.showTimestamps}
+                  highlight={term.trim().length >= 2 ? term.trim() : undefined}
+                  current={m.id === currentHit}
+                  status={m.sender.id === myId ? deliveryStatus(m, conversation.members) : null}
+                  onReply={(msg) => {
+                    setEditing(null);
+                    setReplyTo(msg);
+                  }}
+                  onEdit={(msg) => {
+                    setReplyTo(null);
+                    setEditing(msg);
+                  }}
+                  onDelete={(msg) => {
+                    if (window.confirm('Supprimer ce message pour tout le monde ?')) {
+                      void run(window.bureau.messages.remove(msg.id), () =>
+                        setMessages((list) => markDeleted(list, msg.id, new Date().toISOString())),
+                      );
+                    }
+                  }}
+                  onReact={(msg, emoji: Reaction, add) =>
+                    void run(window.bureau.messages.react(msg.id, emoji, add), (updated) =>
+                      setMessages((list) => upsertMessage(list, updated)),
+                    )
+                  }
+                  onCopy={(msg) =>
+                    void window.bureau.clipboard.writeText(msg.body ?? '').then(() => setToast('Texte copié'))
+                  }
+                  onForward={(msg) => setForwarding(msg)}
+                />
+              </Fragment>
+            );
+          })}
           {pending.map((p) => (
             <li key={p.clientMessageId} className="msg msg--mine msg--pending" data-testid="pending-message">
               <div className="msg__bubble">
@@ -359,7 +589,7 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
                 ))}
                 <p className="msg__meta">
                   {p.status === 'sending' ? (
-                    'Envoi…'
+                    <Ticks status="pending" />
                   ) : (
                     <>
                       Échec de l'envoi ·{' '}
@@ -375,6 +605,25 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
         </ul>
       </div>
 
+      {newBelow > 0 && (
+        <button
+          type="button"
+          className="thread__jump"
+          onClick={() => {
+            stickToBottom.current = true;
+            setNewBelow(0);
+            listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
+          }}
+        >
+          <Icon name="download" size={14} />
+          {newBelow} nouveau{newBelow > 1 ? 'x' : ''} message{newBelow > 1 ? 's' : ''}
+        </button>
+      )}
+      {toast && (
+        <p className="thread__toast" role="status">
+          <Icon name="check" size={14} /> {toast}
+        </p>
+      )}
       <p className="thread__typing" aria-live="polite" data-testid="typing-indicator">
         {typingNames.length === 1 && `${typingNames[0]} est en train d'écrire…`}
         {typingNames.length > 1 && `${typingNames.join(', ')} écrivent…`}
@@ -403,6 +652,17 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
         }}
       />
 
+      {forwarding && (
+        <ForwardDialog
+          message={forwarding}
+          fromConversationId={conversationId}
+          onClose={() => setForwarding(null)}
+          onDone={(title) => {
+            setForwarding(null);
+            setToast(`Message transféré à ${title}`);
+          }}
+        />
+      )}
       {panel && (
         <GroupPanel
           conversation={conversation}

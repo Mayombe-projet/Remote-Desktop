@@ -162,18 +162,253 @@
   height: 8px;
 }
 
-/* Pièces jointes dans les messages */
+/* Pièces jointes dans les messages : aperçu en haut, fiche du fichier en bas. */
+.attachment,
+.file-card {
+  --kind: #64748b;
+}
 .attachment {
   margin-top: 6px;
-  display: grid;
-  gap: 6px;
+  width: min(320px, 100%);
+  border-radius: 12px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.attachment--pdf {
+  --kind: #d93f33;
+}
+.attachment--word {
+  --kind: #2f6fd6;
+}
+.attachment--sheet {
+  --kind: #1f8a5b;
+}
+.attachment--slides {
+  --kind: #d9731f;
+}
+.attachment--archive {
+  --kind: #a07818;
+}
+.attachment--audio {
+  --kind: #8a4fd0;
+}
+.attachment--video {
+  --kind: #c2407a;
+}
+.attachment--image {
+  --kind: #1d8fa8;
+}
+.attachment--text {
+  --kind: #56627a;
 }
 
 .attachment__preview {
-  max-width: 280px;
-  max-height: 220px;
-  border-radius: 8px;
+  position: relative;
   display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  background: #fff;
+  max-height: 220px;
+  overflow: hidden;
+}
+.attachment__preview img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  object-position: top;
+}
+/* Photos : on les montre entières, sur fond neutre. */
+.attachment--photo .attachment__preview {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  max-height: 300px;
+}
+.attachment--photo .attachment__preview img {
+  max-height: 300px;
+  object-fit: contain;
+}
+.attachment__preview:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+.attachment__preview--loading {
+  height: 140px;
+  cursor: default;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, currentColor 6%, transparent) 30%,
+    color-mix(in srgb, currentColor 14%, transparent) 50%,
+    color-mix(in srgb, currentColor 6%, transparent) 70%
+  );
+  background-size: 300% 100%;
+  animation: attachment-shimmer 1.4s linear infinite;
+}
+@keyframes attachment-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+.attachment__play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.attachment__text {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 150px;
+  overflow: hidden;
+  font:
+    0.78rem/1.45 Consolas,
+    'Cascadia Mono',
+    monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fff;
+  color: #2b3547;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.attachment__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px 9px 10px;
+}
+.attachment__type {
+  flex: none;
+  width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 6px;
+  border-radius: 4px 12px 4px 4px;
+  background: var(--kind);
+  color: #fff;
+  font: 700 0.66rem/1 var(--font-display);
+  letter-spacing: 0.02em;
+  /* Coin replié de la feuille. */
+  background-image: linear-gradient(225deg, rgb(255 255 255 / 0.45) 0 9px, transparent 9px);
+}
+.attachment__info {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.attachment__name {
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.attachment__meta {
+  font-size: var(--text-xs);
+  opacity: 0.7;
+}
+.attachment__download {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.attachment__download:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.attachment__download:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.attachment .form__error {
+  margin: 0 10px 8px;
+}
+.attachment--gone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+/* Aperçu agrandi */
+.lightbox {
+  border: 0;
+  padding: 0;
+  max-width: 100vw;
+  max-height: 100vh;
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+}
+.lightbox:not([open]) {
+  display: none;
+}
+.lightbox::backdrop {
+  background: rgb(6 12 24 / 0.88);
+}
+.lightbox__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  color: #e7edf7;
+}
+.lightbox__name {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lightbox__btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: rgb(255 255 255 / 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+.lightbox__btn:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.lightbox__img {
+  flex: 1;
+  min-height: 0;
+  margin: 0 auto 24px;
+  max-width: calc(100vw - 48px);
+  object-fit: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .attachment__preview--loading {
+    animation: none;
+  }
 }
 
 .preview--loading {
@@ -189,24 +424,6 @@
   height: 36px;
 }
 
-.attachment__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-
-.attachment__name {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 260px;
-}
-
 /* Les panneaux latéraux ne défilent jamais horizontalement : les lignes de contrôles passent à la ligne. */
 .side-panel {
   overflow-x: hidden;
@@ -220,4 +437,189 @@
 .side-panel .inline-form input {
   min-width: 0;
   flex: 1 1 120px;
+}
+
+/* Choix d'affichage liste / grille */
+.files__view {
+  display: inline-flex;
+  margin-left: auto;
+  margin-right: 10px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.files__view button {
+  width: 36px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.files__view button:hover {
+  color: var(--text);
+}
+.files__view button[aria-checked='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.files__view button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 1px;
+}
+
+/* Grille avec aperçus */
+.files__grid {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+.file-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 120ms ease;
+}
+.file-card:hover,
+.file-card:focus-within {
+  border-color: var(--border-strong);
+}
+.file-card__preview {
+  aspect-ratio: 4 / 3;
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface-2));
+  border-bottom: 1px solid var(--border);
+}
+.file-card__preview button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  background: #fff;
+}
+.file-card__preview button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+.file-card__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.file-card--photo .file-card__preview button {
+  background: var(--surface-2);
+}
+.file-card--photo .file-card__preview img {
+  object-position: center;
+}
+.file-card__preview pre {
+  margin: 0;
+  height: 100%;
+  padding: 12px 14px;
+  overflow: hidden;
+  font:
+    0.72rem/1.45 Consolas,
+    'Cascadia Mono',
+    monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fff;
+  color: #2b3547;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.file-card__loading {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--kind) 14%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 300% 100%;
+  animation: attachment-shimmer 1.4s linear infinite;
+}
+/* Sans aperçu : grande feuille colorée au type du fichier. */
+.file-card__big-type {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 72px;
+  height: 90px;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 14px;
+  border-radius: 6px 22px 6px 6px;
+  background: var(--kind) linear-gradient(225deg, rgb(255 255 255 / 0.45) 0 16px, transparent 16px);
+  color: #fff;
+  font: 700 1rem/1 var(--font-display);
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--kind) 30%, transparent);
+}
+.file-card__body {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 12px 4px;
+}
+.file-card__type {
+  width: 30px;
+  height: 36px;
+  font-size: 0.58rem;
+  padding-bottom: 5px;
+}
+.file-card__info {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.file-card__name {
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.file-card__meta {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-card__actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px 12px;
+  font-size: var(--text-s);
+}
+.file-card .inline-form input {
+  min-width: 0;
+  width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-card__loading {
+    animation: none;
+  }
 }

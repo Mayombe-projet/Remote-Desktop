@@ -8,4 +8,5 @@ export * from './calls/schemas.js';
 export * from './socket/events.js';
 export * from './remote/control-events.js';
 export * from './remote/schemas.js';
+export * from './settings/schemas.js';
 export * from './ipc/channels.js';

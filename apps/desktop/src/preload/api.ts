@@ -10,6 +10,8 @@ import type {
   UpdateProfileInput,
   MfaMethod,
   AvatarUpload,
+  AppSection,
+  AppSettingsPatch,
 } from '@bureau/shared';
 
 /**
@@ -22,6 +24,17 @@ export interface BureauBridge {
     updateState(): Promise<IpcResponse<'app:update-state'>>;
     checkForUpdate(): Promise<IpcResponse<'app:update-check'>>;
     installUpdate(): Promise<IpcResponse<'app:update-install'>>;
+    /** Section et conversation affichées (évite les notifications pour ce qui est déjà visible). */
+    setContext(section: AppSection, conversationId: string | null): Promise<IpcResponse<'app:set-context'>>;
+  };
+  settings: {
+    get(): Promise<IpcResponse<'settings:get'>>;
+    update(patch: AppSettingsPatch): Promise<IpcResponse<'settings:update'>>;
+    reset(): Promise<IpcResponse<'settings:reset'>>;
+  };
+  notifications: {
+    mute(conversationId: string, muted: boolean): Promise<IpcResponse<'notifications:mute'>>;
+    test(): Promise<IpcResponse<'notifications:test'>>;
   };
   theme: {
     set(mode: 'light' | 'dark' | 'system'): Promise<IpcResponse<'theme:set'>>;

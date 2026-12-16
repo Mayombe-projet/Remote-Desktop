@@ -2,7 +2,8 @@ import type { IpcError, MfaMethod, PublicUser, RendererMfaChallenge } from '@bur
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 type AuthState =
-  | { status: 'restoring' }
+  /** `offline` : session mémorisée, serveur injoignable ; nouvelle tentative automatique. */
+  | { status: 'restoring'; offline?: { retryIn: number; attempt: number } }
   | { status: 'anonymous'; notice?: string }
   | { status: 'authenticated'; user: PublicUser };
 
@@ -23,6 +24,10 @@ interface AuthApi {
   /** Vrai juste après la confirmation de l'e-mail en temps réel (le temps de l'afficher). */
   emailJustVerified: boolean;
   acknowledgeEmailVerified(): void;
+  /** Serveur injoignable au démarrage : réessayer tout de suite. */
+  retryRestore(): void;
+  /** Abandonner la reprise et afficher l'écran de connexion. */
+  skipRestore(): void;
 }
 
 const AuthContext = createContext<AuthApi | null>(null);
@@ -31,19 +36,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'restoring' });
   const [emailJustVerified, setEmailJustVerified] = useState(false);
   const stateRef = useRef(state);
+  const retryRestore = useRef<() => void>(() => undefined);
   stateRef.current = state;
 
   useEffect(() => {
     let cancelled = false;
-    window.bureau.auth.restore().then(
-      (r) => {
-        if (cancelled) return;
-        if (r.ok && r.data) setState({ status: 'authenticated', user: r.data.user });
-        else if (r.ok) setState({ status: 'anonymous' });
-        else setState({ status: 'anonymous', notice: r.error.message });
-      },
-      () => !cancelled && setState({ status: 'anonymous' }),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Session mémorisée mais serveur injoignable (réseau pas encore prêt au démarrage, coupure) :
+    // on réessaie au lieu de renvoyer l'utilisateur vers l'écran de connexion.
+    const attemptRestore = (attempt: number) => {
+      window.bureau.auth.restore().then(
+        (r) => {
+          if (cancelled) return;
+          if (r.ok && r.data) setState({ status: 'authenticated', user: r.data.user });
+          else if (r.ok) setState({ status: 'anonymous' });
+          else if (r.error.code === 'NETWORK') {
+            const retryIn = Math.min(30, 2 ** Math.min(attempt, 5));
+            setState({ status: 'restoring', offline: { retryIn, attempt } });
+            timer = setTimeout(() => attemptRestore(attempt + 1), retryIn * 1000);
+          } else setState({ status: 'anonymous', notice: r.error.message });
+        },
+        () => !cancelled && setState({ status: 'anonymous' }),
+      );
+    };
+    attemptRestore(1);
+    retryRestore.current = () => {
+      clearTimeout(timer);
+      setState({ status: 'restoring' });
+      attemptRestore(1);
+    };
     // Session révoquée ailleurs (autre appareil, réinitialisation du mot de passe…) ou expirée.
     const unsubscribe = window.bureau.events.subscribe((event) => {
       if (event.type === 'auth:expired') setState({ status: 'anonymous', notice: event.payload.message });
@@ -69,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
     return () => {
+      clearTimeout(timer);
       cancelled = true;
       unsubscribe();
     };
@@ -77,6 +99,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const api = useMemo<AuthApi>(
     () => ({
       state,
+      retryRestore: () => retryRestore.current(),
+      skipRestore: () => {
+        retryRestore.current = () => undefined;
+        setState({ status: 'anonymous' });
+      },
       async login(identifier, password) {
         const r = await window.bureau.auth.login(identifier, password);
         if (!r.ok) return { ok: false, error: r.error };

@@ -255,9 +255,11 @@ describe('FileTransfers — téléchargement et aperçu', () => {
     expect(ft.downloadedPath('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4fff')).toBeUndefined();
   });
 
-  it('aperçu limité aux images sûres', async () => {
+  it('pas d’aperçu pour un type non pris en charge', async () => {
     const { fetchFn } = storageFetch();
-    const { gateway } = gatewayFor(() => ({ file: fileInfo('READY') }));
+    const { gateway } = gatewayFor(() => ({
+      file: fileInfo('READY', { displayName: 'outil.exe', mimeType: 'application/octet-stream' }),
+    }));
     const ft = new FileTransfers({
       gateway,
       chooseFileToUpload: async () => null,

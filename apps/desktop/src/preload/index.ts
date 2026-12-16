@@ -12,6 +12,16 @@ const bridge: BureauBridge = {
     updateState: () => invoke('app:update-state'),
     checkForUpdate: () => invoke('app:update-check'),
     installUpdate: () => invoke('app:update-install'),
+    setContext: (section, conversationId) => invoke('app:set-context', { section, conversationId }),
+  },
+  settings: {
+    get: () => invoke('settings:get'),
+    update: (patch) => invoke('settings:update', patch),
+    reset: () => invoke('settings:reset'),
+  },
+  notifications: {
+    mute: (conversationId, muted) => invoke('notifications:mute', { conversationId, muted }),
+    test: () => invoke('notifications:test'),
   },
   theme: { set: (mode) => invoke('theme:set', { mode }) },
   auth: {

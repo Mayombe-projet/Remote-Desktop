@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { appSettingsPatchSchema, appSettingsSchema } from '../settings/schemas.js';
 import {
   emailSchema,
   passwordSchema,
@@ -108,6 +109,18 @@ export const rendererLoginSchema = z.union([
 ]);
 
 const passwordOnly = z.object({ password: z.string().min(1).max(128) });
+
+export const appSectionSchema = z.enum([
+  'dashboard',
+  'conversations',
+  'calls',
+  'files',
+  'devices',
+  'remote',
+  'profile',
+  'settings',
+]);
+export type AppSection = z.infer<typeof appSectionSchema>;
 const codeOnly = z.object({ code: z.string().min(1).max(32) });
 
 const uuid = z.uuid();
@@ -145,6 +158,19 @@ export const ipcContract = {
   'app:update-check': { request: z.undefined(), response: updateStateSchema },
   /** Redémarre pour installer une mise à jour prête ; refusé dans tout autre état. */
   'app:update-install': { request: z.undefined(), response: z.object({ restarting: z.boolean() }) },
+  /** Ce que l'utilisateur regarde : évite de notifier une conversation déjà ouverte à l'écran. */
+  'app:set-context': {
+    request: z.object({ section: appSectionSchema, conversationId: uuid.nullable() }),
+    response: z.null(),
+  },
+  'settings:get': { request: z.undefined(), response: appSettingsSchema },
+  'settings:update': { request: appSettingsPatchSchema, response: appSettingsSchema },
+  'settings:reset': { request: z.undefined(), response: appSettingsSchema },
+  'notifications:mute': {
+    request: z.object({ conversationId: uuid, muted: z.boolean() }),
+    response: appSettingsSchema,
+  },
+  'notifications:test': { request: z.undefined(), response: z.null() },
   'theme:set': {
     request: z.object({ mode: z.enum(['light', 'dark', 'system']) }),
     response: z.object({ shouldUseDarkColors: z.boolean() }),
@@ -463,6 +489,10 @@ export function isIpcChannel(value: unknown): value is IpcChannel {
 export const rendererEventContract = {
   'realtime:status': z.object({ connected: z.boolean() }),
   'app:update': updateStateSchema,
+  /** Préférences modifiées (autre fenêtre ou processus principal). */
+  'settings:changed': appSettingsSchema,
+  /** Clic sur une notification : ouvrir la section (et la conversation) concernée. */
+  'app:navigate': z.object({ section: appSectionSchema, conversationId: uuid.nullable() }),
   /** La session a expiré ou a été révoquée (depuis un autre appareil, par exemple). */
   'auth:expired': z.object({ message: z.string() }),
   'user:online': userOnlineEventSchema,

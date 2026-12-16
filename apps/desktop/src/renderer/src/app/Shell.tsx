@@ -1,5 +1,5 @@
 import type { PublicUser } from '@bureau/shared';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Icon } from '../components/Icon';
 import { Sidebar } from '../components/Sidebar';
 import { VerificationBanner } from '../features/auth/VerificationBanner';
@@ -14,12 +14,16 @@ import { RemoteHostAgent } from '../features/remote/RemoteHostAgent';
 import { RemoteScreen } from '../features/remote/RemoteScreen';
 import { ProfileScreen } from '../features/profile/ProfileScreen';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
-import { type SectionId, sections } from './navigation';
+import { sections } from './navigation';
+import { NavigationProvider, useNavigation } from './NavigationContext';
+import { DashboardScreen } from '../features/dashboard/DashboardScreen';
 
 export function Shell({ user }: { user: PublicUser }) {
   return (
     <CallsProvider>
-      <ShellContent user={user} />
+      <NavigationProvider myId={user.id}>
+        <ShellContent user={user} />
+      </NavigationProvider>
       <IncomingCallDialog />
       <CallView />
       <CallNotice />
@@ -49,7 +53,8 @@ function CallNotice() {
 }
 
 function ShellContent({ user }: { user: PublicUser }) {
-  const [active, setActive] = useState<SectionId>('conversations');
+  const { section: active, go } = useNavigation();
+  const setActive = go;
   const section = sections.find((s) => s.id === active) ?? sections[0];
 
   // Ctrl/Cmd + chiffre pour naviguer entre les sections.
@@ -64,7 +69,7 @@ function ShellContent({ user }: { user: PublicUser }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setActive]);
 
   return (
     <div className="shell">
@@ -83,7 +88,9 @@ function ShellContent({ user }: { user: PublicUser }) {
           </div>
         </header>
         <div className="content__body" key={`body-${active}`}>
-          {active === 'conversations' ? (
+          {active === 'dashboard' ? (
+            <DashboardScreen user={user} />
+          ) : active === 'conversations' ? (
             <ConversationsScreen />
           ) : active === 'calls' ? (
             <CallsScreen />

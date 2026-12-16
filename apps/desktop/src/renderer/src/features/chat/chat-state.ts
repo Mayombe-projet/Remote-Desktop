@@ -112,3 +112,38 @@ export function formatTime(iso: string): string {
     ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
     : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 }
+
+/** Libellé d'un jour : « Aujourd'hui », « Hier », jour de la semaine (moins de 7 jours) ou date complète. */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86_400_000);
+  if (days === 0) return 'Aujourd’hui';
+  if (days === 1) return 'Hier';
+  if (days > 1 && days < 7) {
+    const weekday = d.toLocaleDateString('fr-FR', { weekday: 'long' });
+    return weekday.charAt(0).toUpperCase() + weekday.slice(1);
+  }
+  return d.toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
+}
+
+/** Heure seule (HH:MM). */
+export function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Deux messages se suivent « de près » : même auteur, moins de 5 minutes d'écart, même jour. */
+export function isContinuation(prev: Message | undefined, cur: Message): boolean {
+  if (!prev || prev.sender.id !== cur.sender.id) return false;
+  if (prev.deletedAt !== null || cur.replyTo) return false;
+  const gap = Date.parse(cur.createdAt) - Date.parse(prev.createdAt);
+  return (
+    gap >= 0 &&
+    gap < 5 * 60_000 &&
+    new Date(prev.createdAt).toDateString() === new Date(cur.createdAt).toDateString()
+  );
+}

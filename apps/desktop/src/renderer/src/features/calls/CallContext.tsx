@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { useRendererEvents } from '../../hooks/useRendererEvents';
 import { useAuth } from '../auth/AuthContext';
+import { useSettings } from '../settings/SettingsContext';
+import { Ringer } from './ringer';
 import { participantForPeer, peersToCall, stillInCall } from './call-state';
 import { type CallTransport, MeshTransport, type Route } from './call-transport';
 
@@ -27,6 +29,10 @@ export interface ActiveCall {
   screenStream: MediaStream | null;
   local: MediaState;
   remotes: Record<string, RemoteParticipant>;
+  /** Début de la conversation (premier interlocuteur connecté), pour la durée affichée. */
+  connectedAt: number | null;
+  /** Appel réduit en vignette : l'utilisateur continue à naviguer dans l'application. */
+  minimized: boolean;
 }
 
 interface CallsApi {
@@ -34,7 +40,10 @@ interface CallsApi {
   active: ActiveCall | null;
   notice: string | null;
   startCall(conversationId: string, type: CallType): Promise<void>;
-  accept(call: Call): Promise<void>;
+  /** `audioOnly` : répondre à un appel vidéo sans caméra. */
+  accept(call: Call, options?: { audioOnly?: boolean }): Promise<void>;
+  /** Refuser en envoyant un court message dans la conversation. */
+  rejectWithMessage(call: Call, message: string): Promise<void>;
   reject(call: Call): Promise<void>;
   hangUp(): Promise<void>;
   toggleAudio(): void;
@@ -44,6 +53,7 @@ interface CallsApi {
   stopScreen(): void;
   switchDevice(kind: 'audioinput' | 'videoinput', deviceId: string): Promise<void>;
   dismissNotice(): void;
+  setMinimized(minimized: boolean): void;
 }
 
 const CallsContext = createContext<CallsApi | null>(null);
@@ -62,6 +72,10 @@ export function CallsProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveCall | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const transport = useRef<CallTransport | null>(null);
+  const { settings } = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const ringer = useRef(new Ringer());
   const activeRef = useRef<ActiveCall | null>(null);
   activeRef.current = active;
 
@@ -79,6 +93,42 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       t.stop();
     setActive(null);
     if (message) setNotice(message);
+  }, []);
+
+  /**
+   * Piste locale arrêtée sans que l'application l'ait demandé (périphérique débranché, capture
+   * interrompue par le système) : on la relance et on la remplace dans l'appel, sans raccrocher.
+   * Un `stop()` volontaire ne déclenche pas l'événement « ended ».
+   */
+  const watchTrack = useCallback((track: MediaStreamTrack) => {
+    track.addEventListener('ended', () => {
+      const a = activeRef.current;
+      if (!a || !transport.current || !a.localStream.getTracks().includes(track)) return;
+      const c = settingsRef.current.calls;
+      const constraints: MediaStreamConstraints =
+        track.kind === 'audio'
+          ? { audio: { noiseSuppression: c.noiseSuppression, echoCancellation: c.echoCancellation } }
+          : { video: { width: 1280, height: 720 } };
+      void navigator.mediaDevices
+        .getUserMedia(constraints)
+        .then(async (fresh) => {
+          const next = fresh.getTracks()[0];
+          const current = activeRef.current;
+          if (!next || !current || current.call.id !== a.call.id || !transport.current) {
+            fresh.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          next.enabled = track.kind === 'audio' ? current.local.audio : current.local.video;
+          await transport.current.replaceTrack(next);
+          current.localStream.removeTrack(track);
+          current.localStream.addTrack(next);
+          watchTrack(next);
+          setActive({ ...current });
+        })
+        .catch(() =>
+          setNotice(track.kind === 'audio' ? 'Le micro s’est arrêté.' : 'La caméra s’est arrêtée.'),
+        );
+    });
   }, []);
 
   /** Établit les médias à partir de la session renvoyée par l'API (démarrage ou acceptation). */
@@ -102,31 +152,62 @@ export function CallsProvider({ children }: { children: ReactNode }) {
           return participantForPeer(r.data, peerId);
         },
         {
-          onRemoteStream: (userId, kind, stream) => patchRemote(userId, { [kind]: stream }),
+          onRemoteStream: (userId, kind, stream) => {
+            patchRemote(userId, { [kind]: stream });
+            setActive((a) => (a && a.connectedAt === null ? { ...a, connectedAt: Date.now() } : a));
+          },
           onRemoteClosed: (userId, kind) => patchRemote(userId, { [kind]: undefined }),
           onRoute: (userId, route) => patchRemote(userId, { route }),
           onError: (message) => setNotice(message),
         },
       );
       transport.current = t;
+      // Préférences : rejoindre micro coupé et/ou caméra éteinte.
+      const prefs = settingsRef.current.calls;
+      const hasCamera = localStream.getVideoTracks().length > 0;
+      const local = { audio: !prefs.joinMuted, video: hasCamera && !prefs.joinCameraOff, screen: false };
+      localStream.getAudioTracks().forEach((track) => (track.enabled = local.audio));
+      localStream.getVideoTracks().forEach((track) => (track.enabled = local.video));
       setActive({
         call,
         localStream,
         screenStream: null,
-        local: { audio: true, video: call.type === 'VIDEO', screen: false },
+        local,
         remotes: {},
+        connectedAt: null,
+        minimized: false,
       });
+      if (!local.audio || (call.type === 'VIDEO' && !local.video))
+        void window.bureau.calls.setMediaState(call.id, local);
+      for (const track of localStream.getTracks()) watchTrack(track);
       await t.open();
       for (const p of peersToCall(call, myId)) t.connect(p.userId, p.peerId);
     },
-    [myId, patchRemote],
+    [myId, patchRemote, watchTrack],
   );
 
-  const acquire = (type: CallType) =>
-    navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: type === 'VIDEO' ? { width: 1280, height: 720 } : false,
+  /** Micro et caméra choisis dans les paramètres ; repli sur ceux du système s'ils sont débranchés. */
+  const acquire = async (type: CallType) => {
+    const c = settingsRef.current.calls;
+    const audio = (id: string | null): MediaTrackConstraints => ({
+      noiseSuppression: c.noiseSuppression,
+      echoCancellation: c.echoCancellation,
+      autoGainControl: true,
+      ...(id ? { deviceId: { exact: id } } : {}),
     });
+    const video = (id: string | null): MediaTrackConstraints | false =>
+      type === 'VIDEO' ? { width: 1280, height: 720, ...(id ? { deviceId: { exact: id } } : {}) } : false;
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: audio(c.microphoneId),
+        video: video(c.cameraId),
+      });
+    } catch (err) {
+      const chosen = c.microphoneId || c.cameraId;
+      if (!chosen || !(err instanceof DOMException) || err.name !== 'OverconstrainedError') throw err;
+      return navigator.mediaDevices.getUserMedia({ audio: audio(null), video: video(null) });
+    }
+  };
 
   const api = useMemo<CallsApi>(
     () => ({
@@ -153,12 +234,12 @@ export function CallsProvider({ children }: { children: ReactNode }) {
           cleanup(err instanceof Error ? err.message : 'Échec de la connexion à l’appel.');
         }
       },
-      async accept(call) {
+      async accept(call, options) {
         setIncoming((list) => list.filter((c) => c.id !== call.id));
         if (activeRef.current) await api.hangUp();
         let stream: MediaStream;
         try {
-          stream = await acquire(call.type);
+          stream = await acquire(options?.audioOnly ? 'AUDIO' : call.type);
         } catch (err) {
           await window.bureau.calls.reject(call.id);
           return setNotice(mediaError(err));
@@ -179,6 +260,15 @@ export function CallsProvider({ children }: { children: ReactNode }) {
         setIncoming((list) => list.filter((c) => c.id !== call.id));
         await window.bureau.calls.reject(call.id);
       },
+      async rejectWithMessage(call, message) {
+        await api.reject(call);
+        if (!call.conversationId) return;
+        const r = await window.bureau.messages.send(call.conversationId, {
+          clientMessageId: crypto.randomUUID(),
+          body: message,
+        });
+        if (!r.ok) setNotice('Appel refusé, mais le message n’a pas pu être envoyé.');
+      },
       async hangUp() {
         const a = activeRef.current;
         if (!a) return;
@@ -196,7 +286,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       },
       toggleVideo() {
         const a = activeRef.current;
-        if (!a || a.call.type !== 'VIDEO') return;
+        if (!a || a.localStream.getVideoTracks().length === 0) return;
         const video = !a.local.video;
         a.localStream.getVideoTracks().forEach((t) => (t.enabled = video));
         const local = { ...a.local, video };
@@ -248,13 +338,17 @@ export function CallsProvider({ children }: { children: ReactNode }) {
           old.stop();
         }
         a.localStream.addTrack(track);
+        watchTrack(track);
         setActive({ ...a });
       },
       dismissNotice() {
         setNotice(null);
       },
+      setMinimized(minimized) {
+        setActive((a) => (a ? { ...a, minimized } : a));
+      },
     }),
-    [incoming, active, notice, connect, cleanup],
+    [incoming, active, notice, connect, cleanup, watchTrack],
   );
 
   useRendererEvents((event) => {
@@ -325,6 +419,18 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       default:
     }
   });
+
+  // Sonnerie : appel entrant (si aucun appel en cours), ou tonalité d'attente tant que personne n'a répondu.
+  const waiting = active !== null && active.connectedAt === null && active.call.status === 'RINGING';
+  const ringing = incoming.length > 0 && active === null;
+  useEffect(() => {
+    const r = ringer.current;
+    if (!settings.calls.ringtone) r.stop();
+    else if (ringing) r.start('incoming');
+    else if (waiting) r.start('outgoing');
+    else r.stop();
+  }, [ringing, waiting, settings.calls.ringtone]);
+  useEffect(() => () => ringer.current.stop(), []);
 
   // Déconnexion de l'utilisateur : on libère caméra et micro.
   useEffect(() => {

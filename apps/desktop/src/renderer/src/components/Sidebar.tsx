@@ -1,6 +1,7 @@
 import type { PublicUser } from '@bureau/shared';
 import { useState } from 'react';
 import { type SectionId, sections } from '../app/navigation';
+import { useNavigation } from '../app/NavigationContext';
 import { useAuth } from '../features/auth/AuthContext';
 import { useRealtimeStatus } from '../hooks/useRendererEvents';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -19,6 +20,7 @@ export function Sidebar({ active, onSelect, user }: SidebarProps) {
   const [leaving, setLeaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const connected = useRealtimeStatus();
+  const { badges } = useNavigation();
 
   return (
     <nav className="sidebar" aria-label="Navigation principale">
@@ -38,6 +40,16 @@ export function Sidebar({ active, onSelect, user }: SidebarProps) {
             >
               <Icon name={s.icon} />
               <span className="sidebar__label">{s.label}</span>
+              {(badges[s.id] ?? 0) > 0 && (
+                <span
+                  className={`sidebar__badge ${s.id === 'calls' ? 'sidebar__badge--alert' : ''}`}
+                  aria-label={
+                    s.id === 'calls' ? `${badges[s.id]} appels manqués` : `${badges[s.id]} messages non lus`
+                  }
+                >
+                  {(badges[s.id] ?? 0) > 99 ? '99+' : badges[s.id]}
+                </span>
+              )}
               <kbd className="sidebar__key" aria-hidden="true">
                 {s.shortcut}
               </kbd>
