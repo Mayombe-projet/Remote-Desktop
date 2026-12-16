@@ -284,6 +284,12 @@ export function SettingsPanel() {
             checked={sys.startMinimized}
             onChange={(startMinimized) => save({ system: { startMinimized } })}
           />
+          <Switch
+            label="Garder dans la zone de notification à la fermeture"
+            hint="Fermer la fenêtre range l'application près de l'horloge : messages et appels continuent d'arriver, et la sonnerie retentit."
+            checked={sys.closeToTray}
+            onChange={(closeToTray) => save({ system: { closeToTray } })}
+          />
           <p className="settings__note muted">
             <Icon name="shield" size={14} /> Votre session reste ouverte sur cet ordinateur entre deux
             lancements, jusqu'à ce que vous vous déconnectiez.

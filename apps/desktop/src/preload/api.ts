@@ -26,6 +26,8 @@ export interface BureauBridge {
     installUpdate(): Promise<IpcResponse<'app:update-install'>>;
     /** Section et conversation affichées (évite les notifications pour ce qui est déjà visible). */
     setContext(section: AppSection, conversationId: string | null): Promise<IpcResponse<'app:set-context'>>;
+    /** Pastille des non-lus sur l'icône (overlay : PNG en data URL, Windows). */
+    setBadge(count: number, overlay: string | null): Promise<IpcResponse<'app:set-badge'>>;
   };
   settings: {
     get(): Promise<IpcResponse<'settings:get'>>;

@@ -13,6 +13,7 @@ const bridge: BureauBridge = {
     checkForUpdate: () => invoke('app:update-check'),
     installUpdate: () => invoke('app:update-install'),
     setContext: (section, conversationId) => invoke('app:set-context', { section, conversationId }),
+    setBadge: (count, overlay) => invoke('app:set-badge', { count, overlay }),
   },
   settings: {
     get: () => invoke('settings:get'),

@@ -73,6 +73,8 @@ export const appSettingsSchema = z.object({
       launchAtLogin: z.boolean().default(false),
       /** Au démarrage avec Windows : rester dans la barre des tâches, fenêtre réduite. */
       startMinimized: z.boolean().default(false),
+      /** Fermer la fenêtre la range dans la zone de notification : messages et appels arrivent toujours. */
+      closeToTray: z.boolean().default(true),
     })
     .prefault({}),
 });

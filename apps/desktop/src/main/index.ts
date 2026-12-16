@@ -20,6 +20,8 @@ import {
   session,
   shell,
 } from 'electron';
+import trayIcon from '../../build/icon.png?asset';
+import { AppPresence } from './app-presence';
 import { ApiClient } from './auth/api-client';
 import { ApiGateway } from './auth/api-gateway';
 import { AvatarCache } from './users/avatar-cache';
@@ -69,6 +71,7 @@ const API_URL =
 const REALTIME_URL = new URL(API_URL).origin;
 
 let mainWindow: BrowserWindow | null = null;
+let presence: AppPresence | null = null;
 let indicatorWindow: BrowserWindow | null = null;
 /** Arrêt d'urgence du bureau à distance : Ctrl+Alt+Fin, même quand l'application n'a pas le focus. */
 const STOP_SHORTCUT = 'Control+Alt+End';
@@ -96,6 +99,8 @@ function createMainWindow(): BrowserWindow {
       spellcheck: true,
       // Sonnerie des appels entrants sans clic préalable.
       autoplayPolicy: 'no-user-gesture-required',
+      // Fenêtre réduite ou rangée : la sonnerie et le temps réel ne doivent pas être ralentis.
+      backgroundThrottling: false,
     },
   });
 
@@ -412,6 +417,7 @@ function registerIpc(services: ReturnType<typeof bootstrapServices>): void {
         return { shouldUseDarkColors: nativeTheme.shouldUseDarkColors };
       },
       copyText: (text) => clipboard.writeText(text),
+      setBadge: (count, overlay) => presence?.setUnread(count, overlay),
       forceRelay,
       listScreenSources: async () => {
         const sources = await desktopCapturer.getSources({
@@ -532,6 +538,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
       mainWindow.focus();
     }
   });
@@ -553,11 +560,17 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc(services);
     mainWindow = createMainWindow();
     services.notifications.attach(mainWindow);
+    presence = new AppPresence({
+      icon: trayIcon,
+      closeToTray: () => services?.settings.get().system.closeToTray ?? true,
+    });
+    presence.attach(mainWindow);
     services.updates.start();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createMainWindow();
         services?.notifications.attach(mainWindow);
+        presence?.attach(mainWindow);
       }
     });
     app.on('before-quit', () => {

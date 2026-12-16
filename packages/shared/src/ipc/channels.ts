@@ -164,6 +164,18 @@ export const ipcContract = {
     request: z.object({ section: appSectionSchema, conversationId: uuid.nullable() }),
     response: z.null(),
   },
+  /** Pastille des messages non lus sur l'icône de l'application (image PNG dessinée par l'interface). */
+  'app:set-badge': {
+    request: z.object({
+      count: z.number().int().min(0).max(100_000),
+      overlay: z
+        .string()
+        .max(40_000)
+        .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/)
+        .nullable(),
+    }),
+    response: z.null(),
+  },
   'settings:get': { request: z.undefined(), response: appSettingsSchema },
   'settings:update': { request: appSettingsPatchSchema, response: appSettingsSchema },
   'settings:reset': { request: z.undefined(), response: appSettingsSchema },

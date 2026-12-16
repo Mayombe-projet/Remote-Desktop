@@ -97,6 +97,13 @@ $env:MAIN_VITE_UPDATE_URL = "https://updates-bureau.kotapona.app/"
 npm run release:win -w @bureau/desktop
 ```
 
+
+Utiliser cette commande pour la création d'une nouvelle version:
+```bash
+npm version 0.6.1 -w @bureau/desktop --no-git-tag-version
+```
+
+
 Les variables ne valent que pour la fenêtre ouverte : les redéfinir avant chaque compilation.
 
 Publier une version : copier l'installateur, le `.blockmap` puis **en dernier** `latest.yml` dans

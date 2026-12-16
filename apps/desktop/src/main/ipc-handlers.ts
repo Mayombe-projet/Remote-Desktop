@@ -43,6 +43,8 @@ export interface HandlerDeps {
   setTheme(mode: 'light' | 'dark' | 'system'): { shouldUseDarkColors: boolean };
   transfers: FileTransfers;
   copyText(text: string): void;
+  /** Pastille des non-lus sur l'icône de l'application. */
+  setBadge(count: number, overlay: string | null): void;
   /** Force le relais TURN pour les appels (diagnostic, réseaux restrictifs). */
   forceRelay: boolean;
   listScreenSources(): Promise<{ id: string; name: string; kind: 'screen' | 'window'; thumbnail: string }[]>;
@@ -71,6 +73,7 @@ export function createIpcHandlers({
   setTheme,
   transfers,
   copyText,
+  setBadge,
   reveal,
   forceRelay,
   listScreenSources,
@@ -88,6 +91,10 @@ export function createIpcHandlers({
     'theme:set': ({ mode }) => setTheme(mode),
     'app:set-context': ({ section, conversationId }) => {
       notifications.setContext(section, conversationId);
+      return null;
+    },
+    'app:set-badge': ({ count, overlay }) => {
+      setBadge(count, overlay);
       return null;
     },
     'settings:get': () => settings.get(),

@@ -14,6 +14,7 @@ import { RemoteHostAgent } from '../features/remote/RemoteHostAgent';
 import { RemoteScreen } from '../features/remote/RemoteScreen';
 import { ProfileScreen } from '../features/profile/ProfileScreen';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
+import { drawBadge } from './app-badge';
 import { sections } from './navigation';
 import { NavigationProvider, useNavigation } from './NavigationContext';
 import { DashboardScreen } from '../features/dashboard/DashboardScreen';
@@ -55,7 +56,13 @@ function CallNotice() {
 const SIDEBAR_KEY = 'bureau.sidebar-collapsed';
 
 function ShellContent({ user }: { user: PublicUser }) {
-  const { section: active, go } = useNavigation();
+  const { section: active, go, badges } = useNavigation();
+
+  // Pastille des messages non lus sur l'icône de l'application (barre des tâches).
+  const unread = badges.conversations ?? 0;
+  useEffect(() => {
+    void window.bureau.app.setBadge(unread, drawBadge(unread));
+  }, [unread]);
   const setActive = go;
   const section = sections.find((s) => s.id === active) ?? sections[0];
 
