@@ -1,4 +1,10 @@
-import type { PublicUser, RemoteDevice, RemoteSession } from '@bureau/shared';
+import {
+  type FileInfo,
+  formatBytes,
+  type PublicUser,
+  type RemoteDevice,
+  type RemoteSession,
+} from '@bureau/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigation } from '../../app/NavigationContext';
 import { Avatar } from '../../components/Avatar';
@@ -6,6 +12,7 @@ import { Icon } from '../../components/Icon';
 import { useRendererEvents } from '../../hooks/useRendererEvents';
 import { useCalls } from '../calls/CallContext';
 import { excerpt, formatTime } from '../chat/chat-state';
+import { extensionOf, kindOf, usePreview, WANTS_PREVIEW } from '../files/file-preview';
 import { useSettings } from '../settings/SettingsContext';
 import { inQuietHours } from '@bureau/shared';
 
@@ -31,6 +38,58 @@ function summary(unread: number, unreadConvs: number, missed: number): string {
   return `Vous avez ${parts.join(' et ')}.`;
 }
 
+type Activity = {
+  id: string;
+  at: string;
+  icon: 'phoneIn' | 'phoneOut' | 'phoneMissed' | 'remote' | 'file';
+  tone: 'ok' | 'alert' | 'signal' | 'neutral';
+  text: string;
+  onOpen: () => void;
+};
+
+const dayKey = (iso: string) => new Date(iso).toDateString();
+function dayTitle(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (d.toDateString() === today.toDateString()) return "Aujourd'hui";
+  if (d.toDateString() === yesterday.toDateString()) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+const clock = (iso: string) =>
+  new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+/** Fichier récent : aperçu réduit (image, première page, extrait) ou feuille colorée au type. */
+function RecentFile({ file, onOpen }: { file: FileInfo; onOpen: () => void }) {
+  const kind = kindOf(file);
+  const { preview } = usePreview(file.id, WANTS_PREVIEW.has(kind));
+  const ext = extensionOf(file.displayName).toUpperCase().slice(0, 4) || 'FIC';
+  return (
+    <li>
+      <button
+        type="button"
+        className={`dash-file attachment--${kind}`}
+        onClick={onOpen}
+        title={file.displayName}
+      >
+        <span className="dash-file__preview" aria-hidden="true">
+          {preview?.kind === 'image' ? (
+            <img src={preview.src} alt="" />
+          ) : preview?.kind === 'text' ? (
+            <pre>{preview.text.split('\n').slice(0, 9).join('\n')}</pre>
+          ) : (
+            <span className="dash-file__sheet">{ext}</span>
+          )}
+        </span>
+        <span className="dash-file__name">{file.displayName}</span>
+        <span className="dash-file__meta">
+          {file.mine ? formatBytes(file.sizeBytes) : `De ${file.owner.fullName.split(' ')[0]}`}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /** Accueil : ce qui attend une réponse, les appareils disponibles et les accès directs. */
 export function DashboardScreen({ user }: { user: PublicUser }) {
   const { conversations, calls, go, badges } = useNavigation();
@@ -38,6 +97,26 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
   const { settings } = useSettings();
   const [devices, setDevices] = useState<RemoteDevice[] | null>(null);
   const [sessions, setSessions] = useState<RemoteSession[]>([]);
+  const [files, setFiles] = useState<FileInfo[] | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const loadFiles = useCallback(() => {
+    void Promise.all([window.bureau.files.list('mine'), window.bureau.files.list('shared')]).then(
+      ([mine, shared]) => {
+        const all = [...(mine.ok ? mine.data : []), ...(shared.ok ? shared.data : [])];
+        all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setFiles(all);
+      },
+    );
+  }, []);
+  useEffect(loadFiles, [loadFiles]);
+
+  async function upload() {
+    setUploadError(null);
+    const r = await window.bureau.files.pickAndUpload();
+    if (!r.ok && r.error.code !== 'CANCELED') setUploadError(r.error.message);
+    loadFiles();
+  }
 
   const loadDevices = useCallback(() => {
     void window.bureau.remote.devices().then((r) => r.ok && setDevices(r.data));
@@ -48,6 +127,7 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
     if (e.type === 'device:online' || e.type === 'device:offline' || e.type === 'device:changed')
       loadDevices();
     if (e.type === 'remote:terminated' || e.type === 'remote:accepted') loadDevices();
+    if (e.type === 'message:new' && e.payload.message.attachments.length > 0) loadFiles();
   });
 
   const unreadConvs = useMemo(() => (conversations ?? []).filter((c) => c.unreadCount > 0), [conversations]);
@@ -67,6 +147,63 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
     () => (conversations ?? []).filter((c) => c.peer?.presence?.online).slice(0, 8),
     [conversations],
   );
+  const activity = useMemo<Activity[]>(() => {
+    const items: Activity[] = [];
+    for (const c of (calls ?? []).slice(0, 12)) {
+      const incoming = c.initiator.id !== user.id;
+      const missed = incoming && (c.status === 'MISSED' || c.status === 'REJECTED');
+      const kind = c.type === 'VIDEO' ? 'Appel vidéo' : 'Appel audio';
+      items.push({
+        id: `call-${c.id}`,
+        at: c.createdAt,
+        icon: missed ? 'phoneMissed' : incoming ? 'phoneIn' : 'phoneOut',
+        tone: missed ? 'alert' : 'ok',
+        text: missed
+          ? `${kind} manqué de ${c.title}`
+          : incoming
+            ? `${kind} de ${c.title}`
+            : `${kind} à ${c.title}`,
+        onOpen: () => go('calls'),
+      });
+    }
+    for (const r of sessions.slice(0, 8)) {
+      const other = r.myRole === 'HOST' ? r.controller.user.fullName : r.host.user.fullName;
+      items.push({
+        id: `remote-${r.id}`,
+        at: r.requestedAt,
+        icon: 'remote',
+        tone: 'signal',
+        text:
+          r.myRole === 'HOST'
+            ? `${other} a demandé le contrôle de cet ordinateur`
+            : `Contrôle de ${r.host.device.name} (${other})`,
+        onOpen: () => go('remote'),
+      });
+    }
+    for (const f of (files ?? []).filter((x) => !x.mine).slice(0, 6)) {
+      items.push({
+        id: `file-${f.id}`,
+        at: f.createdAt,
+        icon: 'file',
+        tone: 'neutral',
+        text: `${f.owner.fullName} a partagé « ${f.displayName} »`,
+        onOpen: () => go('files'),
+      });
+    }
+    return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  }, [calls, sessions, files, user.id, go]);
+  const activityDays = useMemo(() => {
+    const groups: { key: string; title: string; items: Activity[] }[] = [];
+    for (const a of activity) {
+      const key = dayKey(a.at);
+      const last = groups.at(-1);
+      if (last?.key === key) last.items.push(a);
+      else groups.push({ key, title: dayTitle(a.at), items: [a] });
+    }
+    return groups;
+  }, [activity]);
+  const onlineDevices = (devices ?? []).filter((d) => d.online && !d.mine).length;
+
   const activeSession = sessions.find((s) => s.status === 'ACTIVE' || s.status === 'PENDING');
   const n = settings.notifications;
   const quiet = inQuietHours(n.quietHours, new Date());
@@ -75,22 +212,53 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
   return (
     <div className="dash">
       <section className="dash__hero" aria-labelledby="dash-title">
-        <p className="dash__date">{today.charAt(0).toUpperCase() + today.slice(1)}</p>
-        <h2 id="dash-title" className="dash__greeting">
-          {greeting(new Date())}, {user.fullName.split(' ')[0]}.
-        </h2>
-        <p className="dash__summary">{summary(unread, unreadConvs.length, badges.calls ?? 0)}</p>
-        {(!n.enabled || quiet) && (
-          <p className="dash__notice">
-            <Icon name="bellOff" size={16} />
-            {!n.enabled
-              ? 'Les notifications sont désactivées : vous ne serez pas prévenu des nouveaux messages.'
-              : `Heures calmes jusqu'à ${n.quietHours.to} : les notifications sont suspendues.`}
-            <button type="button" className="link" onClick={() => go('settings')}>
-              Régler
-            </button>
-          </p>
-        )}
+        <div className="dash__intro">
+          <p className="dash__date">{today.charAt(0).toUpperCase() + today.slice(1)}</p>
+          <h2 id="dash-title" className="dash__greeting">
+            {greeting(new Date())}, {user.fullName.split(' ')[0]}.
+          </h2>
+          <p className="dash__summary">{summary(unread, unreadConvs.length, badges.calls ?? 0)}</p>
+          {(!n.enabled || quiet) && (
+            <p className="dash__notice">
+              <Icon name="bellOff" size={16} />
+              {!n.enabled
+                ? 'Les notifications sont désactivées : vous ne serez pas prévenu des nouveaux messages.'
+                : `Heures calmes jusqu'à ${n.quietHours.to} : les notifications sont suspendues.`}
+              <button type="button" className="link" onClick={() => go('settings')}>
+                Régler
+              </button>
+            </p>
+          )}
+        </div>
+        <nav className="dash__actions" aria-label="Actions rapides">
+          <button
+            type="button"
+            className="dash__action dash__action--main"
+            onClick={() => go('conversations')}
+          >
+            <Icon name="chat" size={18} />
+            <span>Nouvelle discussion</span>
+            <kbd>Ctrl+1</kbd>
+          </button>
+          <button type="button" className="dash__action" onClick={() => void upload()}>
+            <Icon name="upload" size={18} />
+            <span>Déposer un fichier</span>
+          </button>
+          <button type="button" className="dash__action" onClick={() => go('remote')}>
+            <Icon name="remote" size={18} />
+            <span>Prendre la main</span>
+            {onlineDevices > 0 && <span className="dash__action-hint">{onlineDevices} en ligne</span>}
+          </button>
+          <button type="button" className="dash__action" onClick={() => go('settings')}>
+            <Icon name="settings" size={18} />
+            <span>Réglages</span>
+          </button>
+          {uploadError && (
+            <p className="form__error" role="alert">
+              {uploadError}
+            </p>
+          )}
+        </nav>
       </section>
 
       <div className="dash__grid">
@@ -198,7 +366,7 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
             <ul className="dash__people">
               {onlinePeople.map((c) =>
                 c.peer ? (
-                  <li key={c.id}>
+                  <li key={c.id} className="dash__person-item">
                     <button
                       type="button"
                       className="dash__person"
@@ -211,6 +379,17 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
                       </span>
                       <span>{c.peer.fullName.split(' ')[0]}</span>
                     </button>
+                    {!active && (
+                      <button
+                        type="button"
+                        className="dash__person-call"
+                        aria-label={`Appeler ${c.peer.fullName}`}
+                        title={`Appeler ${c.peer.fullName}`}
+                        onClick={() => void startCall(c.id, 'AUDIO')}
+                      >
+                        <Icon name="phone" size={13} />
+                      </button>
+                    )}
                   </li>
                 ) : null,
               )}
@@ -258,28 +437,63 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
           )}
         </section>
 
-        <section className="dash__panel" aria-labelledby="dash-shortcuts">
+        <section className="dash__panel dash__panel--files" aria-labelledby="dash-files">
           <header className="dash__panel-head">
-            <h3 id="dash-shortcuts">Raccourcis</h3>
+            <h3 id="dash-files">Fichiers récents</h3>
+            <button type="button" className="link" onClick={() => go('files')}>
+              Tous les fichiers
+            </button>
           </header>
-          <ul className="dash__shortcuts">
-            {(
-              [
-                ['chat', 'Nouvelle discussion', 'conversations', 'Ctrl+1'],
-                ['folder', 'Mes fichiers', 'files', 'Ctrl+3'],
-                ['remote', 'Prendre la main', 'remote', 'Ctrl+5'],
-                ['settings', 'Réglages', 'settings', 'Ctrl+7'],
-              ] as const
-            ).map(([icon, label, target, key]) => (
-              <li key={label}>
-                <button type="button" className="dash__shortcut" onClick={() => go(target)}>
-                  <Icon name={icon} size={18} />
-                  <span>{label}</span>
-                  <kbd>{key}</kbd>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {files === null ? (
+            <p className="muted dash__empty">Chargement…</p>
+          ) : files.length === 0 ? (
+            <div className="dash__empty">
+              <p className="muted">Aucun fichier pour l'instant.</p>
+              <button type="button" className="button" onClick={() => void upload()}>
+                Déposer un fichier
+              </button>
+            </div>
+          ) : (
+            <ul className="dash-files">
+              {files.slice(0, 4).map((f) => (
+                <RecentFile key={f.id} file={f} onOpen={() => go('files')} />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="dash__panel dash__panel--activity" aria-labelledby="dash-activity">
+          <header className="dash__panel-head">
+            <h3 id="dash-activity">Activité récente</h3>
+          </header>
+          {activity.length === 0 ? (
+            <p className="muted dash__empty">Les appels, partages et prises de contrôle apparaîtront ici.</p>
+          ) : (
+            <ol className="dash-feed">
+              {activityDays.map((g) => (
+                <li key={g.key}>
+                  <p className="dash-feed__day">{g.title}</p>
+                  <ol>
+                    {g.items.map((a) => (
+                      <li key={a.id}>
+                        <button
+                          type="button"
+                          className={`dash-feed__item dash-feed__item--${a.tone}`}
+                          onClick={a.onOpen}
+                        >
+                          <span className="dash-feed__icon" aria-hidden="true">
+                            <Icon name={a.icon} size={14} />
+                          </span>
+                          <span className="dash-feed__text">{a.text}</span>
+                          <time dateTime={a.at}>{clock(a.at)}</time>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       </div>
     </div>
