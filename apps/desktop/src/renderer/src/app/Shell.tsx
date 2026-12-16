@@ -1,5 +1,5 @@
 import type { PublicUser } from '@bureau/shared';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Sidebar } from '../components/Sidebar';
 import { VerificationBanner } from '../features/auth/VerificationBanner';
@@ -52,15 +52,28 @@ function CallNotice() {
   );
 }
 
+const SIDEBAR_KEY = 'bureau.sidebar-collapsed';
+
 function ShellContent({ user }: { user: PublicUser }) {
   const { section: active, go } = useNavigation();
   const setActive = go;
   const section = sections.find((s) => s.id === active) ?? sections[0];
 
-  // Ctrl/Cmd + chiffre pour naviguer entre les sections.
+  // Barre latérale rétractable ; le choix est mémorisé sur cet ordinateur.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1');
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0');
+  }, [collapsed]);
+
+  // Ctrl/Cmd + chiffre pour naviguer entre les sections ; Ctrl/Cmd + B replie la barre latérale.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key.toLowerCase() === 'b' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        setCollapsed((c) => !c);
+        return;
+      }
       const target = sections.find((s) => s.shortcut === e.key);
       if (target) {
         e.preventDefault();
@@ -72,8 +85,14 @@ function ShellContent({ user }: { user: PublicUser }) {
   }, [setActive]);
 
   return (
-    <div className="shell">
-      <Sidebar active={active} onSelect={setActive} user={user} />
+    <div className={`shell${collapsed ? ' shell--collapsed' : ''}`}>
+      <Sidebar
+        active={active}
+        onSelect={setActive}
+        user={user}
+        collapsed={collapsed}
+        onToggle={() => setCollapsed((c) => !c)}
+      />
       <main className="content" aria-labelledby="section-title">
         <VerificationBanner user={user} />
         <header className="content__header" key={`head-${active}`}>

@@ -152,6 +152,7 @@ h3 {
   display: grid;
   grid-template-columns: 244px 1fr;
   height: 100vh;
+  transition: grid-template-columns var(--dur) var(--ease-out);
 }
 
 .sidebar {
@@ -2609,6 +2610,41 @@ h3 {
 .remote-page__side {
   min-width: 0;
 }
+
+/* Grand écran : la page ne défile pas, chaque colonne a son propre ascenseur (comme la messagerie). */
+@media (min-width: 1061px) {
+  .content:has(.remote-page) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  .content:has(.remote-page) > * {
+    flex: none;
+  }
+  .content:has(.remote-page) > .content__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .remote-page {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .remote-page:has(> .remote-page__notice) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .remote-page__main,
+  .remote-page__side {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 24px 0;
+    align-content: start;
+  }
+}
 @media (max-width: 1060px) {
   .remote-page {
     grid-template-columns: 1fr;
@@ -2748,4 +2784,82 @@ h3 {
   border-radius: var(--radius);
   color: var(--muted);
   max-width: 70ch;
+}
+
+/* ── Barre latérale rétractable ─────────────────────────────────────────── */
+.sidebar {
+  overflow: hidden;
+}
+.sidebar__toggle {
+  flex: none;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.sidebar__toggle:hover {
+  background: var(--ink-hover);
+  color: #ffffff;
+}
+.shell--collapsed {
+  grid-template-columns: 72px 1fr;
+}
+/* Repliée : le logo au-dessus du bouton, les libellés masqués (toujours lus par les lecteurs d'écran). */
+.shell--collapsed .sidebar__brand {
+  flex-direction: column;
+  gap: 10px;
+  padding-inline: 0;
+}
+.shell--collapsed .sidebar__toggle {
+  margin-left: 0;
+}
+.shell--collapsed .wordmark,
+.shell--collapsed .sidebar__label,
+.shell--collapsed .sidebar__key,
+.shell--collapsed .sidebar__user,
+.shell--collapsed .sidebar__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.shell--collapsed .sidebar__item,
+.shell--collapsed .sidebar .sidebar__logout,
+.shell--collapsed .sidebar__identity {
+  justify-content: center;
+}
+/* Pastille du compteur posée sur l'icône. */
+.shell--collapsed .sidebar__badge {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  min-width: 16px;
+  padding: 0 4px;
+  line-height: 15px;
+  font-size: 10px;
+}
+.shell--collapsed .sidebar::before {
+  mask-image: linear-gradient(to bottom, transparent 0 104px, #000 160px, transparent 88%);
+}
+@media (max-width: 880px) {
+  /* Fenêtre étroite : la barre est toujours repliée, le bouton n'a pas lieu d'être. */
+  .sidebar__toggle {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    transition: none;
+  }
 }

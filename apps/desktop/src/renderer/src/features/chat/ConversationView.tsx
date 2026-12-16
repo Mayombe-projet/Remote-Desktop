@@ -58,6 +58,11 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
   const stickToBottom = useRef(true);
   const preserveScroll = useRef<number | null>(null);
 
+  // onGone change d'identité à chaque mise à jour de la liste des conversations (donc à chaque
+  // message) : passer par une référence évite de relancer le chargement initial et de vider le fil.
+  const onGoneRef = useRef(onGone);
+  onGoneRef.current = onGone;
+
   const loadDetail = useCallback(async () => {
     const r = await window.bureau.conversations.get(conversationId);
     if (r.ok) {
@@ -65,9 +70,9 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
       setReadMark((mark) =>
         mark !== undefined ? mark : (r.data.members.find((m) => m.user.id === myId)?.lastReadAt ?? null),
       );
-    } else if (r.error.code === 'NOT_FOUND') onGone();
+    } else if (r.error.code === 'NOT_FOUND') onGoneRef.current();
     else setError(r.error.message);
-  }, [conversationId, onGone, myId]);
+  }, [conversationId, myId]);
 
   // Chargement initial (et à chaque changement de conversation).
   useEffect(() => {

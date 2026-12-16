@@ -14,9 +14,12 @@ interface SidebarProps {
   active: SectionId;
   onSelect(id: SectionId): void;
   user: PublicUser;
+  /** Barre repliée : icônes seules. */
+  collapsed: boolean;
+  onToggle(): void;
 }
 
-export function Sidebar({ active, onSelect, user }: SidebarProps) {
+export function Sidebar({ active, onSelect, user, collapsed, onToggle }: SidebarProps) {
   const { logout } = useAuth();
   const [leaving, setLeaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -28,6 +31,36 @@ export function Sidebar({ active, onSelect, user }: SidebarProps) {
       <div className="sidebar__brand">
         <SignalMark size={24} live={connected} />
         <Wordmark />
+        <button
+          type="button"
+          className="sidebar__toggle"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Déplier le menu' : 'Replier le menu'}
+          title={`${collapsed ? 'Déplier' : 'Replier'} le menu (Ctrl+B)`}
+        >
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <rect
+              x="2.5"
+              y="3.5"
+              width="15"
+              height="13"
+              rx="2.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path d="M7.5 3.5v13" stroke="currentColor" strokeWidth="1.5" />
+            <path
+              d={collapsed ? 'M11 8l2 2-2 2' : 'M13 8l-2 2 2 2'}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
       </div>
       <ul className="sidebar__list">
         {sections.map((s) => (
@@ -38,6 +71,7 @@ export function Sidebar({ active, onSelect, user }: SidebarProps) {
               aria-current={s.id === active ? 'page' : undefined}
               onClick={() => onSelect(s.id)}
               title={`${s.label} (Ctrl+${s.shortcut})`}
+              aria-label={collapsed ? s.label : undefined}
             >
               <Icon name={s.icon} />
               <span className="sidebar__label">{s.label}</span>
