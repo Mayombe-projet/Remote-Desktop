@@ -229,7 +229,12 @@ describe('Temps réel et résilience', () => {
       data: null,
     });
     await waitFor(() => named(sB.events, 'call:media-state').length === 1);
-    expect(named(sB.events, 'call:media-state')[0]).toEqual({ callId, userId: a.userId, media });
+    // Ancien client sans le champ « recording » : il vaut « false ».
+    expect(named(sB.events, 'call:media-state')[0]).toEqual({
+      callId,
+      userId: a.userId,
+      media: { ...media, recording: false },
+    });
     // Carol, invitée mais pas dans l'appel, ne reçoit rien et ne peut rien émettre.
     expect(named(sC.events, 'call:media-state')).toHaveLength(0);
     expect(await sC.socket.emitWithAck('call:media-state', { callId, media })).toMatchObject({ ok: false });
@@ -239,6 +244,32 @@ describe('Temps réel et résilience', () => {
       ok: false,
       error: { code: 'VALIDATION_FAILED' },
     });
+  });
+
+  it('enregistrement : les autres sont avertis, début et fin tracés une seule fois', async () => {
+    const [a, b] = await Promise.all(['alice', 'bob'].map((n) => registerAndLogin(t, n)));
+    if (!a || !b) throw new Error('setup');
+    const conv = await conversation(a, [b]);
+    const sA = await socketFor(a);
+    const sB = await socketFor(b);
+    const callId = (await startCall(a, conv)).body.call.id;
+    await action(b, callId, 'join').expect(200);
+    const on = { audio: true, video: true, screen: false, recording: true };
+    for (const media of [on, { ...on, audio: false }, { ...on, recording: false }])
+      expect(await sA.socket.emitWithAck('call:media-state', { callId, media })).toMatchObject({ ok: true });
+    await waitFor(() => named(sB.events, 'call:media-state').length === 3);
+    expect(named(sB.events, 'call:media-state')[0]).toMatchObject({
+      userId: a.userId,
+      media: { recording: true },
+    });
+    const events = await t.prisma.callEvent.findMany({
+      where: { callId, type: { startsWith: 'recording' } },
+      orderBy: { id: 'asc' },
+    });
+    expect(events.map((e) => [e.type, e.actorId])).toEqual([
+      ['recording_started', a.userId],
+      ['recording_stopped', a.userId],
+    ]);
   });
 
   it('un appareil déconnecté quitte l’appel après le délai de grâce', async () => {

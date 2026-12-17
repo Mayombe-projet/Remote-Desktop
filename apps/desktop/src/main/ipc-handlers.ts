@@ -22,6 +22,7 @@ import {
   mfaStatusSchema,
   totpSetupSchema,
 } from '@bureau/shared';
+import type { CallRecordings } from './media/call-recordings';
 import type { NotificationCenter } from './notifications/notification-center';
 import type { AppSettingsStore } from './settings/app-settings';
 import { z } from 'zod';
@@ -43,6 +44,7 @@ export interface HandlerDeps {
   setTheme(mode: 'light' | 'dark' | 'system'): { shouldUseDarkColors: boolean };
   transfers: FileTransfers;
   copyText(text: string): void;
+  recordings: CallRecordings;
   /** Pastille des non-lus sur l'icône de l'application. */
   setBadge(count: number, overlay: string | null): void;
   /** Force le relais TURN pour les appels (diagnostic, réseaux restrictifs). */
@@ -73,6 +75,7 @@ export function createIpcHandlers({
   setTheme,
   transfers,
   copyText,
+  recordings,
   setBadge,
   reveal,
   forceRelay,
@@ -452,6 +455,33 @@ export function createIpcHandlers({
       const r = await gateway.request('GET', '/calls', z.object({ calls: z.array(callSchema) }));
       return r.ok ? { ok: true, data: r.data.calls } : r;
     },
+    'calls:recording-start': async ({ title }) => {
+      try {
+        return { ok: true, data: { recordingId: await recordings.start(title) } };
+      } catch {
+        return { ok: false, error: { code: 'RECORDING_FAILED', message: 'Impossible de créer le fichier.' } };
+      }
+    },
+    'calls:recording-chunk': async ({ recordingId, data }) => {
+      try {
+        await recordings.append(recordingId, data);
+        return { ok: true, data: null };
+      } catch (e) {
+        const message = e instanceof Error ? e.message : 'Écriture impossible.';
+        return { ok: false, error: { code: 'RECORDING_FAILED', message } };
+      }
+    },
+    'calls:recording-stop': async ({ recordingId }) => {
+      try {
+        return { ok: true, data: await recordings.stop(recordingId) };
+      } catch {
+        return { ok: false, error: { code: 'NOT_FOUND', message: 'Enregistrement introuvable.' } };
+      }
+    },
+    'calls:recording-reveal': ({ recordingId }) =>
+      recordings.reveal(recordingId)
+        ? { ok: true, data: null }
+        : { ok: false, error: { code: 'NOT_FOUND', message: 'Enregistrement introuvable.' } },
     'calls:media-state': async ({ callId, media }) => ({
       sent: await realtime.send(SocketEvent.CallMediaState, { callId, media }),
     }),

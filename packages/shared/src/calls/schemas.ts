@@ -25,6 +25,8 @@ export const mediaStateSchema = z.object({
   audio: z.boolean(),
   video: z.boolean(),
   screen: z.boolean(),
+  /** Ce participant enregistre l'appel : tous les autres en sont avertis. */
+  recording: z.boolean().default(false),
 });
 export type MediaState = z.infer<typeof mediaStateSchema>;
 

@@ -63,6 +63,8 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Calls');
   private readonly ringTimers = new Map<string, NodeJS.Timeout>();
   private readonly graceTimers = new Map<string, NodeJS.Timeout>();
+  /** Enregistrements en cours (« appel:utilisateur ») : pour tracer début et fin une seule fois. */
+  private readonly recording = new Set<string>();
   private unsubscribe: (() => void) | undefined;
 
   constructor(
@@ -244,6 +246,13 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
     const call = await this.requireOngoing(auth.userId, callId);
     const mine = call.participants.find((p) => p.userId === auth.userId);
     if (!mine || mine.status !== 'JOINED') throw new ConflictException('Vous ne participez pas à cet appel');
+    // Début et fin d'enregistrement : tracés dans le journal de l'appel.
+    const key = `${callId}:${auth.userId}`;
+    if (media.recording !== this.recording.has(key)) {
+      if (media.recording) this.recording.add(key);
+      else this.recording.delete(key);
+      await this.log(callId, auth.userId, media.recording ? 'recording_started' : 'recording_stopped');
+    }
     this.toJoined(call, auth.userId, SocketEvent.CallMediaState, { callId, userId: auth.userId, media });
   }
 
@@ -270,6 +279,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
 
   private async finish(call: CallRow, reason: EndReason): Promise<void> {
     this.clearRingTimer(call.id);
+    for (const key of this.recording) if (key.startsWith(`${call.id}:`)) this.recording.delete(key);
     const status = reason === 'missed' ? 'MISSED' : reason === 'rejected' ? 'REJECTED' : 'ENDED';
     const now = new Date();
     const ended = await this.prisma.call.updateMany({

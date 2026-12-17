@@ -12,6 +12,7 @@ import {
 import { useRendererEvents } from '../../hooks/useRendererEvents';
 import { useAuth } from '../auth/AuthContext';
 import { useSettings } from '../settings/SettingsContext';
+import { CallRecorder } from './call-recorder';
 import { Ringer } from './ringer';
 import { participantForPeer, peersToCall, stillInCall } from './call-state';
 import { type CallTransport, MeshTransport, type Route } from './call-transport';
@@ -33,6 +34,8 @@ export interface ActiveCall {
   connectedAt: number | null;
   /** Appel réduit en vignette : l'utilisateur continue à naviguer dans l'application. */
   minimized: boolean;
+  /** Enregistrement local en cours (début, pour la durée affichée). */
+  recordingSince: number | null;
 }
 
 interface CallsApi {
@@ -54,9 +57,34 @@ interface CallsApi {
   switchDevice(kind: 'audioinput' | 'videoinput', deviceId: string): Promise<void>;
   dismissNotice(): void;
   setMinimized(minimized: boolean): void;
+  /** Enregistre l'appel (son et images) dans un fichier sur cet ordinateur ; les autres sont prévenus. */
+  startRecording(): Promise<void>;
+  stopRecording(): Promise<void>;
+  /** Dernier enregistrement sauvegardé, pour l'afficher dans l'explorateur. */
+  savedRecording: { id: string; fileName: string } | null;
+  revealRecording(): void;
+  dismissSavedRecording(): void;
 }
 
 const CallsContext = createContext<CallsApi | null>(null);
+
+/** Ce que l'enregistrement capte : partages d'écran, caméras (la mienne comprise) et toutes les voix. */
+function recordingSources(a: ActiveCall | null, myId: string) {
+  if (!a) return { videos: [], audios: [] };
+  const name = (userId: string) =>
+    a.call.participants.find((p) => p.user.id === userId)?.user.fullName ?? 'Participant';
+  const videos: { stream: MediaStream; label: string }[] = [];
+  for (const [userId, r] of Object.entries(a.remotes)) {
+    if (r.screen) videos.push({ stream: r.screen, label: `Écran de ${name(userId)}` });
+  }
+  if (a.screenStream) videos.push({ stream: a.screenStream, label: 'Votre écran' });
+  for (const [userId, r] of Object.entries(a.remotes)) {
+    if (r.camera) videos.push({ stream: r.camera, label: name(userId) });
+  }
+  videos.push({ stream: a.localStream, label: `${name(myId)} (vous)` });
+  const audios = [a.localStream, ...Object.values(a.remotes).flatMap((r) => (r.camera ? [r.camera] : []))];
+  return { videos, audios };
+}
 
 function mediaError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : '';
@@ -78,6 +106,20 @@ export function CallsProvider({ children }: { children: ReactNode }) {
   const ringer = useRef(new Ringer());
   const activeRef = useRef<ActiveCall | null>(null);
   activeRef.current = active;
+  const recorder = useRef<{ id: string; rec: CallRecorder } | null>(null);
+  const [savedRecording, setSavedRecording] = useState<{ id: string; fileName: string } | null>(null);
+
+  /** Arrête l'enregistrement en cours et referme le fichier (fin d'appel comprise). */
+  const finishRecording = useCallback(async (): Promise<void> => {
+    const current = recorder.current;
+    if (!current) return;
+    recorder.current = null;
+    const writeError = await current.rec.stop();
+    const r = await window.bureau.calls.recordingStop(current.id);
+    if (!r.ok) return setNotice('L’enregistrement n’a pas pu être finalisé.');
+    setSavedRecording({ id: current.id, fileName: r.data.fileName });
+    if (writeError) setNotice(`Enregistrement interrompu : ${writeError}`);
+  }, []);
 
   const patchRemote = useCallback((userId: string, patch: Partial<RemoteParticipant>) => {
     setActive((a) =>
@@ -85,15 +127,19 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const cleanup = useCallback((message?: string) => {
-    transport.current?.close();
-    transport.current = null;
-    const a = activeRef.current;
-    for (const t of [...(a?.localStream.getTracks() ?? []), ...(a?.screenStream?.getTracks() ?? [])])
-      t.stop();
-    setActive(null);
-    if (message) setNotice(message);
-  }, []);
+  const cleanup = useCallback(
+    (message?: string) => {
+      void finishRecording();
+      transport.current?.close();
+      transport.current = null;
+      const a = activeRef.current;
+      for (const t of [...(a?.localStream.getTracks() ?? []), ...(a?.screenStream?.getTracks() ?? [])])
+        t.stop();
+      setActive(null);
+      if (message) setNotice(message);
+    },
+    [finishRecording],
+  );
 
   /**
    * Piste locale arrêtée sans que l'application l'ait demandé (périphérique débranché, capture
@@ -165,7 +211,12 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       // Préférences : rejoindre micro coupé et/ou caméra éteinte.
       const prefs = settingsRef.current.calls;
       const hasCamera = localStream.getVideoTracks().length > 0;
-      const local = { audio: !prefs.joinMuted, video: hasCamera && !prefs.joinCameraOff, screen: false };
+      const local = {
+        audio: !prefs.joinMuted,
+        video: hasCamera && !prefs.joinCameraOff,
+        screen: false,
+        recording: false,
+      };
       localStream.getAudioTracks().forEach((track) => (track.enabled = local.audio));
       localStream.getVideoTracks().forEach((track) => (track.enabled = local.video));
       setActive({
@@ -176,6 +227,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
         remotes: {},
         connectedAt: null,
         minimized: false,
+        recordingSince: null,
       });
       if (!local.audio || (call.type === 'VIDEO' && !local.video))
         void window.bureau.calls.setMediaState(call.id, local);
@@ -347,8 +399,52 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       setMinimized(minimized) {
         setActive((a) => (a ? { ...a, minimized } : a));
       },
+      async startRecording() {
+        const a = activeRef.current;
+        if (!a || recorder.current) return;
+        const r = await window.bureau.calls.recordingStart(a.call.id, a.call.title);
+        if (!r.ok) return setNotice(r.error.message);
+        const id = r.data.recordingId;
+        let rec: CallRecorder;
+        try {
+          rec = new CallRecorder(
+            () => recordingSources(activeRef.current, myId),
+            async (chunk) => {
+              const w = await window.bureau.calls.recordingChunk(id, chunk);
+              return w.ok ? null : w.error.message;
+            },
+          );
+          rec.start();
+        } catch {
+          await window.bureau.calls.recordingStop(id);
+          return setNotice('L’enregistrement n’a pas pu démarrer.');
+        }
+        recorder.current = { id, rec };
+        setSavedRecording(null);
+        const current = activeRef.current ?? a;
+        const local = { ...current.local, recording: true };
+        setActive({ ...current, local, recordingSince: Date.now() });
+        // Les autres participants voient aussitôt que l'appel est enregistré.
+        void window.bureau.calls.setMediaState(current.call.id, local);
+      },
+      async stopRecording() {
+        const a = activeRef.current;
+        await finishRecording();
+        if (!a) return;
+        const current = activeRef.current ?? a;
+        const local = { ...current.local, recording: false };
+        setActive({ ...current, local, recordingSince: null });
+        void window.bureau.calls.setMediaState(current.call.id, local);
+      },
+      savedRecording,
+      revealRecording() {
+        if (savedRecording) void window.bureau.calls.recordingReveal(savedRecording.id);
+      },
+      dismissSavedRecording() {
+        setSavedRecording(null);
+      },
     }),
-    [incoming, active, notice, connect, cleanup, watchTrack],
+    [incoming, active, notice, connect, cleanup, watchTrack, finishRecording, savedRecording, myId],
   );
 
   useRendererEvents((event) => {

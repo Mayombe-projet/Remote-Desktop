@@ -28,8 +28,30 @@ export function Shell({ user }: { user: PublicUser }) {
       <IncomingCallDialog />
       <CallView />
       <CallNotice />
+      <RecordingSaved />
       <RemoteHostAgent />
     </CallsProvider>
+  );
+}
+
+/** Enregistrement d'appel sauvegardé : où le trouver. */
+function RecordingSaved() {
+  const { savedRecording, revealRecording, dismissSavedRecording } = useCalls();
+  if (!savedRecording) return null;
+  return (
+    <div className="call-notice call-notice--saved" role="status" data-testid="recording-saved">
+      <Icon name="record" size={18} />
+      <span>
+        Enregistrement sauvegardé dans Documents › Mosika-Desk › Enregistrements
+        <small className="call-notice__file">{savedRecording.fileName}</small>
+      </span>
+      <button type="button" className="link" onClick={revealRecording}>
+        Afficher
+      </button>
+      <button type="button" className="link" onClick={dismissSavedRecording}>
+        OK
+      </button>
+    </div>
   );
 }
 

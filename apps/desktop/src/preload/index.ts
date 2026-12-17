@@ -104,6 +104,10 @@ const bridge: BureauBridge = {
     get: (callId) => invoke('calls:get', { callId }),
     history: () => invoke('calls:history'),
     setMediaState: (callId, media) => invoke('calls:media-state', { callId, media }),
+    recordingStart: (callId, title) => invoke('calls:recording-start', { callId, title }),
+    recordingChunk: (recordingId, data) => invoke('calls:recording-chunk', { recordingId, data }),
+    recordingStop: (recordingId) => invoke('calls:recording-stop', { recordingId }),
+    recordingReveal: (recordingId) => invoke('calls:recording-reveal', { recordingId }),
   },
   screen: {
     listSources: () => invoke('screen:list-sources'),

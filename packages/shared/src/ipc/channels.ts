@@ -416,6 +416,24 @@ export const ipcContract = {
   'calls:end': { request: z.object({ callId: uuid }), response: result(z.null()) },
   'calls:get': { request: z.object({ callId: uuid }), response: result(callSchema) },
   'calls:history': { request: z.undefined(), response: result(z.array(callSchema)) },
+  /** Enregistrement local d'un appel : fichier écrit par morceaux par le processus principal. */
+  'calls:recording-start': {
+    request: z.object({ callId: uuid, title: z.string().max(200) }),
+    response: result(z.object({ recordingId: uuid })),
+  },
+  'calls:recording-chunk': {
+    request: z.object({
+      recordingId: uuid,
+      data: z.instanceof(Uint8Array).refine((d) => d.byteLength <= 16 * 1024 * 1024),
+    }),
+    response: result(z.null()),
+  },
+  'calls:recording-stop': {
+    request: z.object({ recordingId: uuid }),
+    response: result(z.object({ fileName: z.string(), bytes: z.number().int() })),
+  },
+  /** Montre le dernier enregistrement terminé dans l'explorateur de fichiers. */
+  'calls:recording-reveal': { request: z.object({ recordingId: uuid }), response: result(z.null()) },
   'calls:media-state': {
     request: z.object({ callId: uuid, media: mediaStateSchema }),
     response: z.object({ sent: z.boolean() }),

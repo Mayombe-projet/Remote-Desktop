@@ -22,6 +22,7 @@ import {
 } from 'electron';
 import trayIcon from '../../build/icon.png?asset';
 import { AppPresence } from './app-presence';
+import { CallRecordings } from './media/call-recordings';
 import { ApiClient } from './auth/api-client';
 import { ApiGateway } from './auth/api-gateway';
 import { AvatarCache } from './users/avatar-cache';
@@ -72,6 +73,13 @@ const REALTIME_URL = new URL(API_URL).origin;
 
 let mainWindow: BrowserWindow | null = null;
 let presence: AppPresence | null = null;
+const recordings = new CallRecordings({
+  // `BUREAU_RECORDINGS_DIR` : dossier de test, application NON empaquetée uniquement.
+  folder: () =>
+    (!app.isPackaged && process.env['BUREAU_RECORDINGS_DIR']) ||
+    join(app.getPath('documents'), 'Mosika-Desk', 'Enregistrements'),
+  reveal: (path) => shell.showItemInFolder(path),
+});
 let indicatorWindow: BrowserWindow | null = null;
 /** Arrêt d'urgence du bureau à distance : Ctrl+Alt+Fin, même quand l'application n'a pas le focus. */
 const STOP_SHORTCUT = 'Control+Alt+End';
@@ -418,6 +426,7 @@ function registerIpc(services: ReturnType<typeof bootstrapServices>): void {
       },
       copyText: (text) => clipboard.writeText(text),
       setBadge: (count, overlay) => presence?.setUnread(count, overlay),
+      recordings,
       forceRelay,
       listScreenSources: async () => {
         const sources = await desktopCapturer.getSources({
@@ -578,7 +587,10 @@ if (!app.requestSingleInstanceLock()) {
       void services?.remoteHost.stop();
       services?.realtime.stop();
     });
-    app.on('will-quit', () => globalShortcut.unregisterAll());
+    app.on('will-quit', () => {
+      globalShortcut.unregisterAll();
+      recordings.closeAll();
+    });
   });
 
   app.on('window-all-closed', () => {

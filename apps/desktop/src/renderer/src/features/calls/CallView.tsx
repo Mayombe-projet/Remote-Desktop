@@ -139,10 +139,26 @@ function ControlButton({
   );
 }
 
+/** Durée de l'enregistrement en cours (mm:ss). */
+function RecordingClock({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  return (
+    <span className="call__recording-time">
+      {String(Math.floor(s / 60)).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}
+    </span>
+  );
+}
+
 /** Appel en cours : scène plein écran, ou vignette flottante quand il est réduit. */
 export function CallView() {
   const calls = useCalls();
   const { active, hangUp, toggleAudio, toggleVideo, shareScreen, stopScreen, setMinimized } = calls;
+  const { startRecording, stopRecording } = calls;
   const { state } = useAuth();
   const me = state.status === 'authenticated' ? state.user : null;
   const [picker, setPicker] = useState(false);
@@ -170,6 +186,10 @@ export function CallView() {
     .map((r) => r.route)
     .filter(Boolean);
   const route = routes.length === 0 ? null : routes.includes('relay') ? 'Relais TURN' : 'Connexion directe';
+  // Qui enregistre l'appel : moi et/ou d'autres participants (chacun en est averti).
+  const recorders = Object.entries(active.remotes)
+    .filter(([, r]) => r.media?.recording)
+    .map(([id]) => call.participants.find((p) => p.user.id === id)?.user.fullName ?? 'Un participant');
   const waiting = others.length === 0;
   const status = waiting
     ? call.status === 'RINGING'
@@ -239,6 +259,25 @@ export function CallView() {
           <Icon name={minimized ? 'grid' : 'stop'} size={16} />
         </button>
       </header>
+
+      {(local.recording || recorders.length > 0) && (
+        <p className="call__recording" role="status" data-testid="recording-indicator">
+          <span className="call__recording-dot" aria-hidden="true" />
+          {local.recording
+            ? recorders.length > 0
+              ? `Vous et ${recorders.join(', ')} enregistrez l’appel`
+              : 'Vous enregistrez l’appel'
+            : `${recorders.join(', ')} enregistre${recorders.length > 1 ? 'nt' : ''} l’appel`}
+          {local.recording && active.recordingSince !== null && !minimized && (
+            <RecordingClock since={active.recordingSince} />
+          )}
+          {local.recording && (
+            <button type="button" className="call__sharing-stop" onClick={() => void stopRecording()}>
+              Arrêter
+            </button>
+          )}
+        </p>
+      )}
 
       {local.screen && !minimized && (
         <p className="call__sharing" role="status" data-testid="sharing-indicator">
@@ -345,6 +384,14 @@ export function CallView() {
               caption={local.screen ? 'Arrêter' : 'Écran'}
               tone={local.screen ? 'live' : undefined}
               onClick={() => (local.screen ? stopScreen() : setPicker(true))}
+            />
+            <ControlButton
+              icon="record"
+              label={local.recording ? 'Arrêter l’enregistrement' : 'Enregistrer l’appel'}
+              caption={local.recording ? 'Arrêter' : 'Enregistrer'}
+              pressed={local.recording}
+              tone={local.recording ? 'danger' : undefined}
+              onClick={() => void (local.recording ? stopRecording() : startRecording())}
             />
             <ControlButton
               icon="settings"

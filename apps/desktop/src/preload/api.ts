@@ -136,6 +136,11 @@ export interface BureauBridge {
     end(callId: string): Promise<IpcResponse<'calls:end'>>;
     get(callId: string): Promise<IpcResponse<'calls:get'>>;
     history(): Promise<IpcResponse<'calls:history'>>;
+    /** Enregistrement local de l'appel (fichier dans Documents/Mosika-Desk/Enregistrements). */
+    recordingStart(callId: string, title: string): Promise<IpcResponse<'calls:recording-start'>>;
+    recordingChunk(recordingId: string, data: Uint8Array): Promise<IpcResponse<'calls:recording-chunk'>>;
+    recordingStop(recordingId: string): Promise<IpcResponse<'calls:recording-stop'>>;
+    recordingReveal(recordingId: string): Promise<IpcResponse<'calls:recording-reveal'>>;
     setMediaState(
       callId: string,
       media: { audio: boolean; video: boolean; screen: boolean },

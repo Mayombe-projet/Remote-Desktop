@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -195,4 +195,43 @@ test('Scénario 5 (réseau restrictif) : appel audio entièrement relayé par TU
   // Refus et sonnerie manquée sont couverts par les tests d'intégration ; on raccroche proprement.
   await B.page.getByRole('button', { name: 'Raccrocher' }).click();
   await expect(A.page.getByTestId('call-view')).toHaveCount(0);
+});
+
+test('Enregistrement d’un appel : fichier WebM sur le disque, l’interlocuteur est averti', async () => {
+  const [alice, bob] = await pair('rec');
+  const recDir = mkdtempSync(join(tmpdir(), 'bureau-rec-'));
+  dirs.push(recDir);
+  const A = await launchAs(alice, { BUREAU_RECORDINGS_DIR: recDir });
+  const B = await launchAs(bob);
+
+  await A.page.getByTestId('conversation-item').filter({ hasText: bob.fullName }).click();
+  await A.page.getByRole('button', { name: 'Appel audio' }).click();
+  await B.page.getByTestId('incoming-call').getByRole('button', { name: 'Accepter' }).click();
+  await expect(A.page.getByTestId('call-view')).toContainText(/\d\d:\d\d/);
+
+  // Alice enregistre : les deux voient le voyant, Bob sait qui enregistre.
+  await A.page.getByRole('button', { name: 'Enregistrer l’appel' }).click();
+  await expect(A.page.getByTestId('recording-indicator')).toContainText('Vous enregistrez l’appel');
+  await expect(B.page.getByTestId('recording-indicator')).toContainText(
+    `${alice.fullName} enregistre l’appel`,
+  );
+  await A.page.waitForTimeout(5_000);
+  await A.page.getByRole('button', { name: 'Arrêter l’enregistrement' }).click();
+  await expect(B.page.getByTestId('recording-indicator')).toBeHidden();
+  await expect(A.page.getByTestId('recording-saved')).toContainText('Enregistrement sauvegardé');
+
+  // Un fichier WebM non vide est écrit.
+  const files = readdirSync(recDir);
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/^Appel .+\.webm$/);
+  const bytes = readFileSync(join(recDir, files[0] ?? ''));
+  expect(bytes.byteLength).toBeGreaterThan(10_000);
+  expect(bytes.subarray(0, 4).toString('hex')).toBe('1a45dfa3'); // en-tête EBML (WebM)
+
+  // Raccrocher pendant un enregistrement le finalise aussi.
+  await A.page.getByRole('button', { name: 'Enregistrer l’appel' }).click();
+  await expect(A.page.getByTestId('recording-indicator')).toBeVisible();
+  await A.page.waitForTimeout(2_500);
+  await A.page.getByRole('button', { name: 'Raccrocher' }).click();
+  await expect.poll(() => readdirSync(recDir).length).toBe(2);
 });
