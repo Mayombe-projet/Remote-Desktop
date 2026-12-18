@@ -176,6 +176,15 @@ export type FileLinkInfo = z.infer<typeof fileLinkSchema>;
 /** Lien créé : l'URL contenant le jeton n'est renvoyée qu'une seule fois. */
 export const createdLinkSchema = z.object({ link: fileLinkSchema, url: z.string() });
 
+/** Notification : un fichier vient d'être partagé avec moi. */
+export const fileSharedEventSchema = z.object({
+  file: z.object({ id: uuid, displayName: z.string(), mimeType: z.string(), sizeBytes: z.number().int() }),
+  sharedBy: z.object({ id: uuid, username: z.string(), fullName: z.string(), avatarId: uuid.nullable() }),
+  /** Partage à un groupe : sa conversation ; partage direct : null. */
+  conversation: z.object({ id: uuid, title: z.string() }).nullable(),
+});
+export type FileSharedEvent = z.infer<typeof fileSharedEventSchema>;
+
 /** Pièce jointe d'un message. */
 export const attachmentSchema = z.object({
   id: uuid,
@@ -220,6 +229,8 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   rar: 'application/vnd.rar',
   mp4: 'video/mp4',
   webm: 'video/webm',
+  /** Notes vocales (WebM audio seul, Opus). */
+  weba: 'audio/webm',
   mp3: 'audio/mpeg',
   wav: 'audio/wav',
   ogg: 'audio/ogg',

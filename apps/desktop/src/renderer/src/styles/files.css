@@ -623,3 +623,77 @@
     animation: none;
   }
 }
+
+/* ── Partage de fichiers : privé, personnes de confiance ───────────────── */
+.share__private {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--ok-soft, var(--accent-soft));
+  font-size: var(--text-s);
+}
+.side-panel.share {
+  width: 380px;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+/* Colonne : aucun bloc ne se tasse quand le panneau défile (listes à « overflow » comprises). */
+.side-panel.share > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.side-panel.share .side-panel__head {
+  gap: 12px;
+}
+.side-panel.share .side-panel__head h2 {
+  overflow-wrap: anywhere;
+}
+.share .trusted__list {
+  margin: 0 0 8px;
+  max-height: none;
+}
+.share .card.trusted {
+  padding: 14px;
+}
+.share .trusted__search input {
+  min-width: 0;
+}
+.share__manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  align-self: flex-start;
+  margin-bottom: 8px;
+}
+.share .card.trusted {
+  margin-bottom: 12px;
+}
+
+.share__pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.share__pick input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.share__all {
+  background: var(--surface-2);
+  font-weight: 600;
+  font-size: var(--text-s);
+}
+.share__send {
+  align-self: stretch;
+  justify-content: center;
+}

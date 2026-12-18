@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
 import { AttachmentCard } from '../files/AttachmentCard';
+import { isVoiceNote, VoiceNote } from './VoiceNote';
 import { clockTime } from './chat-state';
 
 const STATUS_LABEL: Record<DeliveryStatus, string> = {
@@ -162,9 +163,13 @@ export function MessageItem({
                   <Body text={message.body} term={highlight} />
                 </p>
               )}
-              {message.attachments.map((a) => (
-                <AttachmentCard key={a.id} attachment={a} />
-              ))}
+              {message.attachments.map((a) =>
+                isVoiceNote(a) ? (
+                  <VoiceNote key={a.id} attachment={a} />
+                ) : (
+                  <AttachmentCard key={a.id} attachment={a} />
+                ),
+              )}
             </>
           )}
           <p className={`msg__meta ${showTime ? '' : 'msg__meta--hover'}`}>

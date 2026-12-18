@@ -1,6 +1,7 @@
 import { type FileInfo, formatBytes } from '@bureau/shared';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';
+import { useRendererEvents } from '../../hooks/useRendererEvents';
 import { FilePreview, isPreviewable } from './FilePreview';
 import { extensionOf, KIND_LABEL, kindOf, Lightbox, usePreview, WANTS_PREVIEW } from './file-preview';
 import { SharePanel } from './SharePanel';
@@ -71,6 +72,11 @@ export function FilesScreen() {
     setFiles(null);
     void reload();
   }, [reload]);
+
+  // Nouveau fichier partagé avec moi : la liste « Partagés avec moi » se met à jour toute seule.
+  useRendererEvents((e) => {
+    if (e.type === 'file:shared' && scope === 'shared') void reload();
+  });
 
   async function run(action: Promise<{ ok: boolean; error?: { message: string } }>) {
     setError(null);

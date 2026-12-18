@@ -72,6 +72,8 @@ model User {
   remoteEvents         RemoteSessionEvent[]
   remoteTrustsGiven    RemoteTrust[]              @relation("RemoteTrustOwner")
   remoteTrustsReceived RemoteTrust[]              @relation("RemoteTrustTrusted")
+  fileTrustsGiven      FileTrust[]                @relation("FileTrustOwner")
+  fileTrustsReceived   FileTrust[]                @relation("FileTrustTrusted")
   auditLogs            AuditLog[]
 
   @@map("users")
@@ -630,4 +632,19 @@ model RemoteTrust {
   @@id([ownerId, trustedUserId])
   @@index([trustedUserId])
   @@map("remote_trusts")
+}
+
+/// Personnes de confiance pour MES fichiers : seules elles peuvent recevoir un partage direct.
+/// Distincte de la confiance « bureau à distance » (un accord ne vaut pas pour l'autre).
+model FileTrust {
+  ownerId       String   @map("owner_id") @db.Uuid
+  trustedUserId String   @map("trusted_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner   User @relation("FileTrustOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  trusted User @relation("FileTrustTrusted", fields: [trustedUserId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, trustedUserId])
+  @@index([trustedUserId])
+  @@map("file_trusts")
 }

@@ -7,9 +7,11 @@ import {
   bearer,
   createTestApp,
   type LoggedIn,
+  openSocket,
   registerAndLogin,
   resetDatabase,
   type TestApp,
+  waitFor,
 } from './support';
 
 let t: TestApp;
@@ -339,27 +341,73 @@ describe('Dépôt et contrôle du contenu', () => {
 });
 
 describe('Partage', () => {
-  it('partage direct avec un utilisateur, puis retrait', async () => {
+  const trust = (owner: LoggedIn, other: LoggedIn) =>
+    http().put(`/api/v1/files/trusted/${other.userId}`).set(bearer(owner.accessToken));
+  const shareWith = (owner: LoggedIn, fileId: string, body: object) =>
+    http().post(`/api/v1/files/${fileId}/share`).set(bearer(owner.accessToken)).send(body);
+
+  it('partage direct : seulement avec une personne de confiance, qui est notifiée ; retrait', async () => {
     const alice = await registerAndLogin(t, 'alice');
     const bob = await registerAndLogin(t, 'bob');
-    const { id } = await upload(alice, 'plan.pdf', 'application/pdf', PDF);
-    expect((await download(bob, id)).status).toBe(404);
-    const shared = await http()
-      .post(`/api/v1/files/${id}/share`)
+    const sB = await openSocket(t, bob.accessToken);
+    try {
+      const { id } = await upload(alice, 'plan.pdf', 'application/pdf', PDF);
+      expect((await download(bob, id)).status).toBe(404);
+
+      // Bob n'est pas (encore) de confiance : refus.
+      const refused = await shareWith(alice, id, { userId: bob.userId });
+      expect(refused.status).toBe(403);
+      // On ne fait confiance qu'à un contact (conversation commune).
+      expect((await trust(alice, bob)).status).toBe(404);
+      await direct(alice, bob);
+      const people = await trust(alice, bob).expect(200);
+      expect(people.body.people.map((p: { username: string }) => p.username)).toEqual(['bob']);
+
+      const shared = await shareWith(alice, id, { userId: bob.userId }).expect(201);
+      expect(shared.body.permission.user.username).toBe('bob');
+      expect((await download(bob, id)).status).toBe(200);
+      // Bob est prévenu en temps réel.
+      await waitFor(() => sB.events.some((e) => e.name === 'file:shared'));
+      expect(sB.events.find((e) => e.name === 'file:shared')?.payload).toMatchObject({
+        file: { id, displayName: 'plan.pdf' },
+        sharedBy: { username: 'alice' },
+        conversation: null,
+      });
+      // Le bénéficiaire ne peut pas repartager ni voir les partages.
+      expect((await http().get(`/api/v1/files/${id}/permissions`).set(bearer(bob.accessToken))).status).toBe(
+        404,
+      );
+      await http()
+        .delete(`/api/v1/files/${id}/permissions/${shared.body.permission.id}`)
+        .set(bearer(alice.accessToken))
+        .expect(204);
+      expect((await download(bob, id)).status).toBe(404);
+    } finally {
+      sB.socket.disconnect();
+    }
+  });
+
+  it('retirer la confiance retire tous mes partages directs avec cette personne', async () => {
+    const alice = await registerAndLogin(t, 'alice');
+    const bob = await registerAndLogin(t, 'bob');
+    await direct(alice, bob);
+    await trust(alice, bob).expect(200);
+    const a = await upload(alice, 'a.pdf', 'application/pdf', PDF);
+    const b = await upload(alice, 'b.pdf', 'application/pdf', PDF);
+    await shareWith(alice, a.id, { userId: bob.userId }).expect(201);
+    await shareWith(alice, b.id, { userId: bob.userId }).expect(201);
+    expect((await download(bob, a.id)).status).toBe(200);
+    const left = await http()
+      .delete(`/api/v1/files/trusted/${bob.userId}`)
       .set(bearer(alice.accessToken))
-      .send({ userId: bob.userId })
-      .expect(201);
-    expect(shared.body.permission.user.username).toBe('bob');
-    expect((await download(bob, id)).status).toBe(200);
-    // Le bénéficiaire ne peut pas repartager ni voir les partages.
-    expect((await http().get(`/api/v1/files/${id}/permissions`).set(bearer(bob.accessToken))).status).toBe(
-      404,
-    );
-    await http()
-      .delete(`/api/v1/files/${id}/permissions/${shared.body.permission.id}`)
-      .set(bearer(alice.accessToken))
-      .expect(204);
-    expect((await download(bob, id)).status).toBe(404);
+      .expect(200);
+    expect(left.body.people).toEqual([]);
+    expect((await download(bob, a.id)).status).toBe(404);
+    expect((await download(bob, b.id)).status).toBe(404);
+    // Liste de confiance distincte de celle du bureau à distance.
+    expect(
+      (await http().get('/api/v1/remote-sessions/trusted').set(bearer(alice.accessToken))).body.people,
+    ).toEqual([]);
   });
 
   it('partage avec un groupe : membres actifs uniquement', async () => {
@@ -373,11 +421,17 @@ describe('Partage', () => {
       .send({ type: 'GROUP', title: 'Projet', memberIds: [bob.userId] });
     const groupId = g.body.conversation.id;
     const { id } = await upload(alice, 'specs.pdf', 'application/pdf', PDF);
+    const sB = await openSocket(t, bob.accessToken);
     await http()
       .post(`/api/v1/files/${id}/share`)
       .set(bearer(alice.accessToken))
       .send({ conversationId: groupId })
       .expect(201);
+    await waitFor(() => sB.events.some((e) => e.name === 'file:shared'));
+    expect(sB.events.find((e) => e.name === 'file:shared')?.payload).toMatchObject({
+      conversation: { id: groupId, title: 'Projet' },
+    });
+    sB.socket.disconnect();
     expect((await download(bob, id)).status).toBe(200);
     expect((await download(carol, id)).status).toBe(404);
     await http()
@@ -405,60 +459,23 @@ describe('Partage', () => {
   });
 });
 
-describe('Liens temporaires', () => {
-  let alice: LoggedIn;
-  let fileId: string;
-  beforeEach(async () => {
-    alice = await registerAndLogin(t, 'alice');
-    fileId = (await upload(alice, 'public.pdf', 'application/pdf', PDF)).id;
-  });
-  const link = (body: object) =>
-    http().post(`/api/v1/files/${fileId}/links`).set(bearer(alice.accessToken)).send(body);
-  const open = (url: string) => http().get(new URL(url).pathname).redirects(0);
-
-  it('lien public : redirection vers le contenu, jeton stocké haché', async () => {
-    const res = await link({ expiresInHours: 24 }).expect(201);
-    const token = res.body.url.split('/').at(-1);
-    const hit = await open(res.body.url).expect(302);
-    const obj = await fetch(hit.headers['location'] ?? '');
-    expect(sha(Buffer.from(await obj.arrayBuffer()))).toBe(sha(PDF));
-    const rows = await t.prisma.fileShare.findMany();
-    expect(rows[0]?.tokenHash).not.toBe(token);
-    expect(rows[0]?.downloadCount).toBe(1);
-  });
-
-  it('quota de téléchargements, révocation, expiration, jeton inconnu', async () => {
-    const once = await link({ expiresInHours: 1, maxDownloads: 1 }).expect(201);
-    await open(once.body.url).expect(302);
-    expect((await open(once.body.url)).status).toBe(410);
-
-    const revoked = await link({ expiresInHours: 1 }).expect(201);
-    await http()
-      .delete(`/api/v1/files/${fileId}/links/${revoked.body.link.id}`)
-      .set(bearer(alice.accessToken))
-      .expect(204);
-    expect((await open(revoked.body.url)).status).toBe(404);
-
-    const expired = await link({ expiresInHours: 1 }).expect(201);
-    await t.prisma.fileShare.update({
-      where: { id: expired.body.link.id },
-      data: { expiresAt: new Date(Date.now() - 1000) },
-    });
-    expect((await open(expired.body.url)).status).toBe(410);
-
+describe('Aucun fichier public', () => {
+  it('plus de création de lien public ; un ancien lien répond 410 sans rien révéler', async () => {
+    const alice = await registerAndLogin(t, 'alice');
+    const { id } = await upload(alice, 'public.pdf', 'application/pdf', PDF);
     expect(
       (
         await http()
-          .get(`/api/v1/links/${'x'.repeat(43)}`)
-          .redirects(0)
+          .post(`/api/v1/files/${id}/links`)
+          .set(bearer(alice.accessToken))
+          .send({ expiresInHours: 24 })
       ).status,
     ).toBe(404);
-    expect((await link({ expiresInHours: 500 })).status).toBe(400);
-  });
-
-  it('supprimer le fichier invalide ses liens', async () => {
-    const res = await link({ expiresInHours: 24 }).expect(201);
-    await http().delete(`/api/v1/files/${fileId}`).set(bearer(alice.accessToken)).expect(204);
-    expect((await open(res.body.url)).status).toBe(404);
+    const old = await http()
+      .get(`/api/v1/links/${'x'.repeat(43)}`)
+      .redirects(0);
+    expect(old.status).toBe(410);
+    expect(old.body.error.message).toContain('ne sont plus disponibles');
+    expect(old.headers['location']).toBeUndefined();
   });
 });

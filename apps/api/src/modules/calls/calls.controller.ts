@@ -23,6 +23,12 @@ export class CallsController {
     return { calls: await this.calls.history(auth.userId) };
   }
 
+  /** Appels en cours dans mes conversations (pour les rejoindre). */
+  @Get('ongoing')
+  async ongoing(@CurrentAuth() auth: AuthContext) {
+    return { calls: await this.calls.ongoing(auth.userId) };
+  }
+
   /** Configuration ICE seule (diagnostic réseau, test du relais TURN). */
   @Get('ice')
   iceServers(@CurrentAuth() auth: AuthContext) {

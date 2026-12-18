@@ -28,7 +28,7 @@ function direction(c: Call, myId: string): { icon: IconName; tone: string } {
 export function CallsScreen() {
   const { state } = useAuth();
   const myId = state.status === 'authenticated' ? state.user.id : '';
-  const { startCall, active } = useCalls();
+  const { startCall, active, ongoing, accept } = useCalls();
   const [calls, setCalls] = useState<Call[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +108,43 @@ export function CallsScreen() {
           </p>
         )}
       </div>
+
+      {ongoing.length > 0 && (
+        <section className="call-log__day" aria-label="En cours">
+          <h2 className="call-log__day-title">En cours</h2>
+          <ul className="call-log__list">
+            {ongoing.map((c) => {
+              const n = c.participants.filter((p) => p.status === 'JOINED').length;
+              return (
+                <li
+                  key={c.id}
+                  className="call-log__item call-log__item--live"
+                  data-testid="ongoing-call-item"
+                >
+                  <span className="thread__ongoing-icon" aria-hidden="true">
+                    <Icon name={c.type === 'VIDEO' ? 'video' : 'phone'} size={18} />
+                  </span>
+                  <div className="call-log__main">
+                    <strong>{c.title}</strong>
+                    <span className="muted">
+                      {c.type === 'VIDEO' ? 'Appel vidéo' : 'Appel audio'} en cours · {n} participant
+                      {n > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="button button--small button--primary"
+                    disabled={active !== null}
+                    onClick={() => void accept(c)}
+                  >
+                    Rejoindre
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {calls.length === 0 ? (
         <div className="call-log__empty">

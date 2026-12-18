@@ -1,6 +1,8 @@
+import { RecordingsScreen } from '../features/recordings/RecordingsScreen';
 import type { PublicUser } from '@bureau/shared';
 import { useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { useRendererEvents } from '../hooks/useRendererEvents';
 import { Sidebar } from '../components/Sidebar';
 import { VerificationBanner } from '../features/auth/VerificationBanner';
 import { CallsProvider, useCalls } from '../features/calls/CallContext';
@@ -29,8 +31,58 @@ export function Shell({ user }: { user: PublicUser }) {
       <CallView />
       <CallNotice />
       <RecordingSaved />
+      <UpdateReady />
       <RemoteHostAgent />
     </CallsProvider>
+  );
+}
+
+/**
+ * Mise à jour téléchargée et vérifiée : l'utilisateur autorise le redémarrage quand il veut
+ * (« Plus tard » : elle s'installera de toute façon à la prochaine fermeture de l'application).
+ */
+function UpdateReady() {
+  const { active } = useCalls();
+  const [version, setVersion] = useState<string | null>(null);
+  const [later, setLater] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  useEffect(() => {
+    void window.bureau.app.updateState().then((r) => {
+      if (r.status === 'ready') setVersion(r.version);
+    });
+  }, []);
+  useRendererEvents((e) => {
+    if (e.type === 'app:update') setVersion(e.payload.status === 'ready' ? e.payload.version : null);
+  });
+  if (!version || later === version) return null;
+  return (
+    <div className="call-notice call-notice--update" role="status" data-testid="update-ready">
+      <Icon name="download" size={18} />
+      <span>
+        <strong>Mise à jour {version} prête</strong>
+        <small className="call-notice__file">
+          {active
+            ? 'Redémarrer coupera l’appel en cours.'
+            : 'Redémarrez pour l’installer. Sinon, elle s’installera à la prochaine fermeture.'}
+        </small>
+      </span>
+      <button
+        type="button"
+        className="button button--small button--primary"
+        disabled={restarting}
+        onClick={() => {
+          setRestarting(true);
+          void window.bureau.app.installUpdate().then((r) => {
+            if (!r.restarting) setRestarting(false);
+          });
+        }}
+      >
+        {restarting ? 'Redémarrage…' : 'Redémarrer maintenant'}
+      </button>
+      <button type="button" className="link" onClick={() => setLater(version)}>
+        Plus tard
+      </button>
+    </div>
   );
 }
 
@@ -77,14 +129,28 @@ function CallNotice() {
 
 const SIDEBAR_KEY = 'bureau.sidebar-collapsed';
 
+/** Échelle de l'écran courant ; change si la fenêtre passe sur un autre écran. */
+function useDevicePixelRatio(): number {
+  const [dpr, setDpr] = useState(window.devicePixelRatio || 1);
+  useEffect(() => {
+    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    const update = () => setDpr(window.devicePixelRatio || 1);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [dpr]);
+  return dpr;
+}
+
 function ShellContent({ user }: { user: PublicUser }) {
   const { section: active, go, badges } = useNavigation();
 
   // Pastille des messages non lus sur l'icône de l'application (barre des tâches).
   const unread = badges.conversations ?? 0;
+  const scale = useDevicePixelRatio();
   useEffect(() => {
-    void window.bureau.app.setBadge(unread, drawBadge(unread));
-  }, [unread]);
+    const badge = drawBadge(unread, scale);
+    void window.bureau.app.setBadge(unread, badge?.png ?? null, badge?.scale ?? 1);
+  }, [unread, scale]);
   const setActive = go;
   const section = sections.find((s) => s.id === active) ?? sections[0];
 
@@ -142,6 +208,8 @@ function ShellContent({ user }: { user: PublicUser }) {
             <ConversationsScreen />
           ) : active === 'calls' ? (
             <CallsScreen />
+          ) : active === 'recordings' ? (
+            <RecordingsScreen />
           ) : active === 'files' ? (
             <FilesScreen />
           ) : active === 'settings' ? (

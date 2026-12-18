@@ -101,7 +101,8 @@ export function excerpt(
   if (message.deletedAt || message.body === null) return 'Message supprimé';
   const flat = message.body.replace(/\s+/g, ' ').trim();
   const first = message.attachments?.[0];
-  if (!flat && first) return `📎 ${first.displayName}`;
+  if (!flat && first)
+    return first.mimeType.startsWith('audio/') ? '🎤 Note vocale' : `📎 ${first.displayName}`;
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 

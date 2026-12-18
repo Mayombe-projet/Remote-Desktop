@@ -23,6 +23,10 @@ export interface NotifierDeps {
   close(key: string): void;
   /** Fait clignoter la fenêtre dans la barre des tâches. */
   attention(): void;
+  /** Appel entrant : carte d'appel flottante (décrocher / refuser), même application réduite. */
+  ring(call: Call): void;
+  /** La sonnerie de cet appel est terminée (réponse, refus, fin) : retirer la carte. */
+  ringEnd(callId: string): void;
   isFocused(): boolean;
   /** Fenêtre affichée à l'écran (ni réduite ni cachée). */
   isVisible(): boolean;
@@ -67,7 +71,13 @@ export class Notifier {
     // Heures calmes : tout est suspendu, sauf les appels si l'utilisateur les autorise.
     const quiet = inQuietHours(raw.quietHours, new Date());
     const s = quiet
-      ? { ...raw, messages: false, remote: false, calls: raw.calls && raw.quietHours.allowCalls }
+      ? {
+          ...raw,
+          messages: false,
+          remote: false,
+          files: false,
+          calls: raw.calls && raw.quietHours.allowCalls,
+        }
       : raw;
     switch (event.type) {
       case 'message:new':
@@ -76,24 +86,31 @@ export class Notifier {
       case 'message:read':
         if (event.payload.userId === this.deps.myUserId()) this.seen(event.payload.conversationId);
         return;
+      case 'file:shared': {
+        if (!s.enabled || !s.files) return;
+        // Déjà sous les yeux : page Fichiers affichée et fenêtre au premier plan.
+        if (this.deps.context().section === 'files' && this.deps.isFocused()) return;
+        const { file, sharedBy, conversation } = event.payload;
+        this.deps.show({
+          key: `file:${file.id}`,
+          title: conversation
+            ? `Fichier partagé dans « ${conversation.title} »`
+            : 'Fichier partagé avec vous',
+          body: `${sharedBy.fullName} vous a partagé « ${file.displayName} ».`,
+          silent: !s.sound,
+          urgent: false,
+          target: { section: 'files', conversationId: null },
+        });
+        return;
+      }
       case 'call:incoming': {
         const { call } = event.payload;
         if (call.initiator.id === this.deps.myUserId()) return;
         this.ringing.set(call.id, call);
-        if (!s.enabled || !s.calls) return;
-        this.deps.attention();
-        // Fenêtre visible : la carte d'appel entrant et la sonnerie suffisent.
-        if (this.deps.isVisible()) return;
-        this.deps.show({
-          key: `call:${call.id}`,
-          title: call.initiator.fullName,
-          body:
-            (call.type === 'VIDEO' ? 'Appel vidéo entrant' : 'Appel audio entrant') +
-            (call.title !== call.initiator.fullName ? ` · ${call.title}` : ''),
-          silent: !s.sound,
-          urgent: true,
-          target: { section: 'calls', conversationId: null },
-        });
+        // Répondre doit toujours être possible, même application réduite ou derrière une autre :
+        // la carte d'appel flottante remplace la notification système (qui n'a pas de boutons).
+        this.deps.ring(call);
+        if (s.enabled && s.calls) this.deps.attention();
         return;
       }
       case 'call:accepted':
@@ -104,7 +121,10 @@ export class Notifier {
         const me = call.participants.find((p) => p.user.id === this.deps.myUserId());
         if (call.status === 'RINGING' && me?.status === 'INVITED') return;
         this.deps.close(`call:${call.id}`);
-        if (me && me.status !== 'INVITED') this.ringing.delete(call.id);
+        if (me && me.status !== 'INVITED') {
+          this.ringing.delete(call.id);
+          this.deps.ringEnd(call.id);
+        }
         return;
       }
       case 'call:ended': {
@@ -112,6 +132,7 @@ export class Notifier {
         this.deps.close(`call:${callId}`);
         const call = this.ringing.get(callId);
         this.ringing.delete(callId);
+        this.deps.ringEnd(callId);
         if (reason !== 'missed' || !call || !s.enabled || !s.calls) return;
         this.deps.show({
           key: `missed:${callId}`,
@@ -184,7 +205,9 @@ export class Notifier {
       : message.body
         ? clip(message.body)
         : message.attachments.length > 0
-          ? `Fichier : ${message.attachments[0]?.displayName ?? 'pièce jointe'}`
+          ? message.attachments[0]?.mimeType.startsWith('audio/')
+            ? '🎤 Note vocale'
+            : `Fichier : ${message.attachments[0]?.displayName ?? 'pièce jointe'}`
           : 'Nouveau message';
 
     if (!this.deps.isFocused()) this.deps.attention();

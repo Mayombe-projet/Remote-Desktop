@@ -72,11 +72,15 @@ function setup(
 ) {
   const shown: NotificationRequest[] = [];
   const closed: string[] = [];
+  const rung: string[] = [];
+  const ended: string[] = [];
   const settings = { ...appSettingsSchema.parse({}).notifications, ...opts.settings };
   const n = new Notifier({
     show: (x) => shown.push(x),
     close: (k) => closed.push(k),
     attention: () => undefined,
+    ring: (c: { id: string }) => void rung.push(c.id),
+    ringEnd: (id: string) => void ended.push(id),
     isFocused: () => opts.focused ?? false,
     isVisible: () => opts.visible ?? false,
     context: () => ({ section: opts.section ?? 'dashboard', conversationId: opts.open ?? null }),
@@ -85,7 +89,7 @@ function setup(
     conversation: () => Promise.resolve({ title: 'Bob', group: false }),
   });
   const emit = (event: RendererEvent) => n.handle(event);
-  return { shown, closed, emit };
+  return { shown, closed, rung, ended, emit };
 }
 
 describe('Notifier', () => {
@@ -126,13 +130,18 @@ describe('Notifier', () => {
     expect(shown).toHaveLength(0);
   });
 
-  it('signale un appel entrant puis un appel manqué, et retire la sonnerie à la fin', async () => {
-    const { shown, closed, emit } = setup();
+  it('appel entrant : carte d’appel (même notifications coupées), puis appel manqué', async () => {
+    const { shown, rung, ended, emit } = setup();
     await emit({ type: 'call:incoming', payload: { call: call() } });
-    expect(shown[0]).toMatchObject({ title: 'Bob', body: 'Appel vidéo entrant', urgent: true });
+    expect(rung).toEqual([CALL]);
+    expect(shown).toHaveLength(0);
     await emit({ type: 'call:ended', payload: { callId: CALL, reason: 'missed' } });
-    expect(closed).toContain(`call:${CALL}`);
-    expect(shown[1]).toMatchObject({ title: 'Appel manqué', key: `missed:${CALL}` });
+    expect(ended).toEqual([CALL]);
+    expect(shown[0]).toMatchObject({ title: 'Appel manqué', key: `missed:${CALL}` });
+
+    const off = setup({ settings: { enabled: false } });
+    await off.emit({ type: 'call:incoming', payload: { call: call() } });
+    expect(off.rung).toEqual([CALL]);
   });
 
   it('notifie une demande de contrôle à distance reçue', async () => {

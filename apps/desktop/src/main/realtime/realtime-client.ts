@@ -31,6 +31,7 @@ const FORWARDED = [
   SocketEvent.RemoteRejected,
   SocketEvent.RemoteTerminated,
   SocketEvent.RemoteControllerReady,
+  SocketEvent.FileShared,
 ] as const;
 
 /** Événements que le main peut émettre vers le serveur. */

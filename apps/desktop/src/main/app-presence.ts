@@ -39,9 +39,9 @@ export class AppPresence {
   }
 
   /** Nombre de non-lus, et l'image de pastille dessinée par l'interface (PNG). */
-  setUnread(count: number, overlayPng: string | null): void {
+  setUnread(count: number, overlayPng: string | null, scale = 1): void {
     this.unread = count;
-    this.apply(overlayPng);
+    this.apply(overlayPng, scale);
   }
 
   show(): void {
@@ -57,13 +57,18 @@ export class AppPresence {
     this.tray = null;
   }
 
-  private apply(overlayPng: string | null): void {
+  private apply(overlayPng: string | null, scale = 1): void {
     const label =
       this.unread > 0
         ? `${this.unread} message${this.unread > 1 ? 's' : ''} non lu${this.unread > 1 ? 's' : ''}`
         : '';
     if (process.platform === 'win32') {
-      const image = this.unread > 0 && overlayPng ? nativeImage.createFromDataURL(overlayPng) : null;
+      // Image déclarée à l'échelle de l'écran : Windows l'affiche telle quelle, sans la redimensionner.
+      let image: Electron.NativeImage | null = null;
+      if (this.unread > 0 && overlayPng) {
+        image = nativeImage.createEmpty();
+        image.addRepresentation({ scaleFactor: scale, dataURL: overlayPng });
+      }
       this.window?.setOverlayIcon(image && !image.isEmpty() ? image : null, label);
     } else {
       app.setBadgeCount(this.unread);

@@ -15,6 +15,8 @@ export type AuditAction =
   | 'auth.password_reset_requested'
   | 'auth.password_reset'
   | 'auth.password_changed'
+  | 'file.trust_added'
+  | 'file.trust_removed'
   | 'auth.email_verified'
   | 'auth.mfa_challenge'
   | 'auth.mfa_failed'

@@ -4,11 +4,38 @@ import { useNavigation } from '../../app/NavigationContext';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
 
+const SCOPES = {
+  remote: {
+    api: () => window.bureau.remote,
+    title: 'Personnes de confiance',
+    intro:
+      'Elles seules peuvent demander à voir ou contrôler vos ordinateurs. Vous acceptez ou refusez chaque demande.',
+    empty: 'Personne pour l’instant : aucune demande de contrôle ne peut vous parvenir.',
+    testId: 'trusted-people',
+  },
+  files: {
+    api: () => window.bureau.files,
+    title: 'Personnes de confiance pour mes fichiers',
+    intro:
+      'Vous ne pouvez partager un fichier qu’avec elles (ou avec un groupe dont vous êtes membre). Rien n’est jamais public.',
+    empty: 'Personne pour l’instant : vos fichiers ne sont partagés avec personne en direct.',
+    testId: 'file-trusted-people',
+  },
+} as const;
+
 /**
- * Personnes de confiance : les seules qui peuvent demander à voir ou contrôler mes ordinateurs.
- * On les choisit parmi ses contacts (conversations privées) ; chaque demande reste soumise à accord.
+ * Personnes de confiance, choisies parmi ses contacts (conversations privées). Deux listes
+ * distinctes : bureau à distance (`remote`) et fichiers (`files`) ; un accord ne vaut pas pour l'autre.
  */
-export function TrustedPeople() {
+export function TrustedPeople({
+  scope = 'remote',
+  onChange,
+}: {
+  scope?: keyof typeof SCOPES;
+  /** Appelé après chaque ajout ou retrait (liste à jour). */
+  onChange?(people: TrustedPerson[]): void;
+}) {
+  const cfg = SCOPES[scope];
   const { conversations } = useNavigation();
   const [people, setPeople] = useState<TrustedPerson[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -17,11 +44,14 @@ export function TrustedPeople() {
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    void window.bureau.remote.trusted().then((r) => {
-      if (r.ok) setPeople(r.data);
-      else setError(r.error.message);
-    });
-  }, []);
+    void cfg
+      .api()
+      .trusted()
+      .then((r) => {
+        if (r.ok) setPeople(r.data);
+        else setError(r.error.message);
+      });
+  }, [cfg]);
 
   // Contacts : les interlocuteurs des conversations privées, sans ceux déjà de confiance.
   const candidates = useMemo(() => {
@@ -39,24 +69,22 @@ export function TrustedPeople() {
   async function change(userId: string, add: boolean) {
     setBusy(userId);
     setError(null);
-    const r = add ? await window.bureau.remote.trust(userId) : await window.bureau.remote.untrust(userId);
+    const r = add ? await cfg.api().trust(userId) : await cfg.api().untrust(userId);
     setBusy(null);
-    if (r.ok) setPeople(r.data);
-    else setError(r.error.message);
+    if (!r.ok) return setError(r.error.message);
+    setPeople(r.data);
+    onChange?.(r.data);
   }
 
   return (
-    <section className="card trusted" aria-labelledby="trusted-title" data-testid="trusted-people">
+    <section className="card trusted" aria-labelledby={`trusted-title-${scope}`} data-testid={cfg.testId}>
       <div className="trusted__head">
         <span className="trusted__icon" aria-hidden="true">
           <Icon name="shield" size={20} />
         </span>
         <div>
-          <h2 id="trusted-title">Personnes de confiance</h2>
-          <p className="muted">
-            Elles seules peuvent demander à voir ou contrôler vos ordinateurs. Vous acceptez ou refusez chaque
-            demande.
-          </p>
+          <h2 id={`trusted-title-${scope}`}>{cfg.title}</h2>
+          <p className="muted">{cfg.intro}</p>
         </div>
       </div>
 
@@ -71,9 +99,7 @@ export function TrustedPeople() {
           Chargement…
         </p>
       ) : people.length === 0 ? (
-        <p className="trusted__empty">
-          Personne pour l’instant : aucune demande de contrôle ne peut vous parvenir.
-        </p>
+        <p className="trusted__empty">{cfg.empty}</p>
       ) : (
         <ul className="trusted__list" aria-label="Personnes de confiance">
           {people.map((p) => (

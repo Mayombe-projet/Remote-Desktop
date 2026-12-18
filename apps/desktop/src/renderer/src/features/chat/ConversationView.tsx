@@ -1,4 +1,10 @@
-import { type ConversationDetail, deliveryStatus, type Message, type Reaction } from '@bureau/shared';
+import {
+  type Call,
+  type ConversationDetail,
+  deliveryStatus,
+  type Message,
+  type Reaction,
+} from '@bureau/shared';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
@@ -54,6 +60,7 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
   const { pins, toggle: togglePin } = usePins();
   const transfers = useTransfers();
   const calls = useCalls();
+  const ongoingCall = calls.ongoing.find((c) => c.conversationId === conversationId) ?? null;
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const preserveScroll = useRef<number | null>(null);
@@ -288,6 +295,14 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
     if (r.data) send('', [{ id: r.data.id, displayName: r.data.displayName }]);
   }
 
+  /** Note vocale : dépôt du son, puis envoi d'un message qui la joint. */
+  async function sendVoice(data: Uint8Array) {
+    setError(null);
+    const r = await window.bureau.files.uploadVoice(data);
+    if (!r.ok) return setError(`La note vocale n’a pas pu être envoyée : ${r.error.message}`);
+    send('', [{ id: r.data.id, displayName: r.data.displayName }]);
+  }
+
   function send(body: string, attachments?: { id: string; displayName: string }[]) {
     stickToBottom.current = true;
     const p: PendingMessage = {
@@ -413,7 +428,7 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
             className="thread__call"
             aria-label="Appel audio"
             title="Appel audio"
-            disabled={calls.active !== null}
+            disabled={calls.active !== null || ongoingCall !== null}
             onClick={() => void calls.startCall(conversationId, 'AUDIO')}
           >
             <Icon name="phone" size={18} />
@@ -423,13 +438,15 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
             className="thread__call"
             aria-label="Appel vidéo"
             title="Appel vidéo"
-            disabled={calls.active !== null}
+            disabled={calls.active !== null || ongoingCall !== null}
             onClick={() => void calls.startCall(conversationId, 'VIDEO')}
           >
             <Icon name="video" size={18} />
           </button>
         </div>
       </header>
+
+      {ongoingCall && <OngoingCallBanner call={ongoingCall} busy={calls.active !== null} />}
 
       {searchOpen && (
         <div className="thread__search" role="search">
@@ -589,7 +606,7 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
                 {p.body && <p className="msg__body">{p.body}</p>}
                 {p.attachments?.map((a) => (
                   <p key={a.id} className="msg__body">
-                    📎 {a.displayName}
+                    {a.displayName.endsWith('.weba') ? '🎤 Note vocale' : `📎 ${a.displayName}`}
                   </p>
                 ))}
                 <p className="msg__meta">
@@ -641,6 +658,8 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
       <TransferList transfers={transfers.filter((t) => t.direction === 'upload')} />
       <Composer
         onAttach={() => void attach()}
+        onVoice={(data) => void sendVoice(data)}
+        onVoiceError={setError}
         conversationId={conversationId}
         replyTo={replyTo}
         editing={editing}
@@ -678,5 +697,49 @@ export function ConversationView({ conversationId, myId, onGone }: Props) {
         />
       )}
     </section>
+  );
+}
+
+/** Appel en cours dans cette conversation, que je peux rejoindre (groupe : à tout moment). */
+function OngoingCallBanner({ call, busy }: { call: Call; busy: boolean }) {
+  const { accept } = useCalls();
+  const inCall = call.participants.filter((p) => p.status === 'JOINED');
+  const names = inCall.map((p) => p.user.fullName.split(' ')[0]);
+  const video = call.type === 'VIDEO';
+  return (
+    <div className="thread__ongoing" role="status" data-testid="ongoing-call">
+      <span className="thread__ongoing-icon" aria-hidden="true">
+        <Icon name={video ? 'video' : 'phone'} size={18} />
+      </span>
+      <span className="thread__ongoing-text">
+        <strong>{video ? 'Appel vidéo en cours' : 'Appel audio en cours'}</strong>
+        <span className="muted">
+          {names.length <= 3
+            ? names.join(', ')
+            : `${names.slice(0, 3).join(', ')} et ${names.length - 3} autres`}
+          {' · '}
+          {inCall.length} participant{inCall.length > 1 ? 's' : ''}
+        </span>
+      </span>
+      {video && (
+        <button
+          type="button"
+          className="button button--small"
+          disabled={busy}
+          onClick={() => void accept(call, { audioOnly: true })}
+        >
+          Rejoindre sans caméra
+        </button>
+      )}
+      <button
+        type="button"
+        className="button button--small button--primary"
+        disabled={busy}
+        title={busy ? 'Raccrochez d’abord votre appel en cours' : undefined}
+        onClick={() => void accept(call)}
+      >
+        <Icon name={video ? 'video' : 'phone'} size={15} /> Rejoindre
+      </button>
+    </div>
   );
 }

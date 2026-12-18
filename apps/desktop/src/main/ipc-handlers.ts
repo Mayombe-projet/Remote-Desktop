@@ -1,8 +1,7 @@
+import { mkdir } from 'node:fs/promises';
 import {
   callSchema,
   callSessionSchema,
-  createdLinkSchema,
-  fileLinkSchema,
   filePermissionSchema,
   fileSchema,
   conversationDetailSchema,
@@ -45,8 +44,9 @@ export interface HandlerDeps {
   transfers: FileTransfers;
   copyText(text: string): void;
   recordings: CallRecordings;
+  openFolder(path: string): Promise<string>;
   /** Pastille des non-lus sur l'icône de l'application. */
-  setBadge(count: number, overlay: string | null): void;
+  setBadge(count: number, overlay: string | null, scale: number): void;
   /** Force le relais TURN pour les appels (diagnostic, réseaux restrictifs). */
   forceRelay: boolean;
   listScreenSources(): Promise<{ id: string; name: string; kind: 'screen' | 'window'; thumbnail: string }[]>;
@@ -76,6 +76,7 @@ export function createIpcHandlers({
   transfers,
   copyText,
   recordings,
+  openFolder,
   setBadge,
   reveal,
   forceRelay,
@@ -96,8 +97,8 @@ export function createIpcHandlers({
       notifications.setContext(section, conversationId);
       return null;
     },
-    'app:set-badge': ({ count, overlay }) => {
-      setBadge(count, overlay);
+    'app:set-badge': ({ count, overlay, scale }) => {
+      setBadge(count, overlay, scale);
       return null;
     },
     'settings:get': () => settings.get(),
@@ -356,6 +357,8 @@ export function createIpcHandlers({
       return r.ok ? { ok: true, data: r.data.files } : r;
     },
     'files:pick-and-upload': () => transfers.pickAndUpload(),
+    'files:upload-voice': ({ data }) => transfers.uploadVoice(data),
+    'files:audio': ({ fileId }) => transfers.audio(fileId),
     'files:cancel-transfer': ({ transferId }) => ({ canceled: transfers.cancel(transferId) }),
     'files:download': ({ fileId }) => transfers.download(fileId),
     'files:reveal': ({ transferId }) => {
@@ -405,21 +408,29 @@ export function createIpcHandlers({
       );
       return r.ok ? { ok: true, data: null } : r;
     },
-    'files:links': async ({ fileId }) => {
+    'files:trusted': async () => {
       const r = await gateway.request(
         'GET',
-        `/files/${enc(fileId)}/links`,
-        z.object({ links: z.array(fileLinkSchema) }),
+        '/files/trusted',
+        z.object({ people: z.array(trustedPersonSchema) }),
       );
-      return r.ok ? { ok: true, data: r.data.links } : r;
+      return r.ok ? { ok: true, data: r.data.people } : r;
     },
-    'files:create-link': async ({ fileId, ...input }) => {
-      const r = await gateway.request('POST', `/files/${enc(fileId)}/links`, createdLinkSchema, input);
-      return r.ok ? { ok: true, data: r.data } : r;
+    'files:trust': async ({ userId }) => {
+      const r = await gateway.request(
+        'PUT',
+        `/files/trusted/${enc(userId)}`,
+        z.object({ people: z.array(trustedPersonSchema) }),
+      );
+      return r.ok ? { ok: true, data: r.data.people } : r;
     },
-    'files:revoke-link': async ({ fileId, linkId }) => {
-      const r = await gateway.request('DELETE', `/files/${enc(fileId)}/links/${enc(linkId)}`, nothing);
-      return r.ok ? { ok: true, data: null } : r;
+    'files:untrust': async ({ userId }) => {
+      const r = await gateway.request(
+        'DELETE',
+        `/files/trusted/${enc(userId)}`,
+        z.object({ people: z.array(trustedPersonSchema) }),
+      );
+      return r.ok ? { ok: true, data: r.data.people } : r;
     },
     'clipboard:write-text': ({ text }) => {
       copyText(text);
@@ -451,6 +462,10 @@ export function createIpcHandlers({
       const r = await gateway.request('GET', `/calls/${enc(callId)}`, z.object({ call: callSchema }));
       return r.ok ? { ok: true, data: r.data.call } : r;
     },
+    'calls:ongoing': async () => {
+      const r = await gateway.request('GET', '/calls/ongoing', z.object({ calls: z.array(callSchema) }));
+      return r.ok ? { ok: true, data: r.data.calls } : r;
+    },
     'calls:history': async () => {
       const r = await gateway.request('GET', '/calls', z.object({ calls: z.array(callSchema) }));
       return r.ok ? { ok: true, data: r.data.calls } : r;
@@ -477,6 +492,27 @@ export function createIpcHandlers({
       } catch {
         return { ok: false, error: { code: 'NOT_FOUND', message: 'Enregistrement introuvable.' } };
       }
+    },
+    'recordings:list': async () => ({
+      ok: true,
+      data: { folder: recordings.folder(), items: await recordings.list() },
+    }),
+    'recordings:reveal': ({ name }) =>
+      recordings.revealByName(name)
+        ? { ok: true, data: null }
+        : { ok: false, error: { code: 'NOT_FOUND', message: 'Enregistrement introuvable.' } },
+    'recordings:trash': async ({ name }) => {
+      try {
+        if (await recordings.trash(name)) return { ok: true, data: null };
+        return { ok: false, error: { code: 'CONFLICT', message: 'Cet enregistrement est en cours.' } };
+      } catch {
+        return { ok: false, error: { code: 'NOT_FOUND', message: 'Suppression impossible.' } };
+      }
+    },
+    'recordings:open-folder': async () => {
+      await mkdir(recordings.folder(), { recursive: true });
+      const error = await openFolder(recordings.folder());
+      return error ? { ok: false, error: { code: 'NOT_FOUND', message: error } } : { ok: true, data: null };
     },
     'calls:recording-reveal': ({ recordingId }) =>
       recordings.reveal(recordingId)

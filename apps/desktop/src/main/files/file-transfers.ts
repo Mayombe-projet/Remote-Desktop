@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { type FileHandle, open, rm, stat } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { type FileHandle, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -42,6 +43,8 @@ export interface FileTransferDeps {
 const TEXT_PREVIEW_BYTES = 4 * 1024;
 /** PDF : envoyés tels quels, le renderer dessine la première page (pdf.js, sans réseau). */
 const PDF_PREVIEW_MAX_BYTES = 15 * 1024 * 1024;
+const AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/wav']);
+const AUDIO_MAX_BYTES = 10 * 1024 * 1024;
 /** Documents dont le système fournit une miniature (première page, image de la vidéo…). */
 const THUMBNAIL_MAX_BYTES = 25 * 1024 * 1024;
 const THUMBNAIL_EXTENSIONS = new Set([
@@ -114,6 +117,46 @@ export class FileTransfers {
     const path = await this.deps.chooseFileToUpload();
     if (!path) return { ok: true, data: null };
     return this.upload(path);
+  }
+
+  /**
+   * Note vocale : les octets enregistrés par l'interface sont écrits dans un dossier temporaire
+   * (nom choisi ici, jamais par l'interface), déposés comme n'importe quel fichier, puis effacés.
+   */
+  async uploadVoice(data: Uint8Array, now = new Date()): Promise<Result<FileInfo>> {
+    const dir = await mkdtemp(join(tmpdir(), 'mosika-voice-'));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const path = join(dir, `Note vocale ${pad(now.getHours())}h${pad(now.getMinutes())}.weba`);
+    try {
+      await writeFile(path, data);
+      return await this.upload(path);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  /** Octets d'une note vocale, pour la lecture dans le fil (types audio sûrs, taille bornée). */
+  async audio(fileId: string): Promise<Result<{ mimeType: string; base64: string }>> {
+    const meta = await this.deps.gateway.request(
+      'GET',
+      `/files/${encodeURIComponent(fileId)}`,
+      z.object({ file: fileSchema }),
+    );
+    if (!meta.ok) return meta;
+    const { mimeType, sizeBytes } = meta.data.file;
+    if (!AUDIO_TYPES.has(mimeType) || sizeBytes > AUDIO_MAX_BYTES)
+      return fail('NO_PREVIEW', 'Lecture impossible.');
+    const link = await this.deps.gateway.request(
+      'GET',
+      `/files/${encodeURIComponent(fileId)}/download`,
+      downloadUrlSchema,
+    );
+    if (!link.ok) return link;
+    const res = await this.fetchFn(link.data.url);
+    if (!res.ok) return fail('NO_PREVIEW', 'Lecture impossible.');
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > AUDIO_MAX_BYTES) return fail('NO_PREVIEW', 'Lecture impossible.');
+    return { ok: true, data: { mimeType, base64: bytes.toString('base64') } };
   }
 
   /** Visible pour les tests ; en production, `path` provient toujours de la boîte de dialogue. */

@@ -20,6 +20,8 @@ export const appSettingsSchema = z.object({
       messages: z.boolean().default(true),
       calls: z.boolean().default(true),
       remote: z.boolean().default(true),
+      /** Fichier partagé avec moi. */
+      files: z.boolean().default(true),
       sound: z.boolean().default(true),
       /** Contenu du message dans la notification (sinon « Nouveau message »). */
       preview: z.boolean().default(true),

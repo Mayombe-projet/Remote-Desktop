@@ -79,7 +79,11 @@ export function Sidebar({ active, onSelect, user, collapsed, onToggle }: Sidebar
                 <span
                   className={`sidebar__badge ${s.id === 'calls' ? 'sidebar__badge--alert' : ''}`}
                   aria-label={
-                    s.id === 'calls' ? `${badges[s.id]} appels manqués` : `${badges[s.id]} messages non lus`
+                    s.id === 'calls'
+                      ? `${badges[s.id]} appels manqués`
+                      : s.id === 'files'
+                        ? `${badges[s.id]} nouveaux fichiers partagés`
+                        : `${badges[s.id]} messages non lus`
                   }
                 >
                   {(badges[s.id] ?? 0) > 99 ? '99+' : badges[s.id]}

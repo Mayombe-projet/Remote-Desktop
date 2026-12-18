@@ -197,6 +197,34 @@ describe('Règles d’accès et de capacité', () => {
     expect(named(sA.events, 'call:ended')[0]).toEqual({ callId, reason: 'empty' });
   });
 
+  it('groupe : un membre rejoint un appel en cours (après refus, ou ajouté au groupe après le début)', async () => {
+    const [a, b, c, d, e] = await Promise.all(
+      ['alice', 'bob', 'carol', 'dave', 'eve'].map((n) => registerAndLogin(t, n)),
+    );
+    if (!a || !b || !c || !d || !e) throw new Error('setup');
+    const conv = await conversation(a, [b, c]);
+    const callId = (await startCall(a, conv)).body.call.id;
+    await action(b, callId, 'join').expect(200);
+    await action(c, callId, 'reject').expect(204);
+    const ongoing = (u: LoggedIn) => http().get('/api/v1/calls/ongoing').set(bearer(u.accessToken));
+
+    // Carol a refusé : l'appel continue et lui est proposé ; elle le rejoint.
+    expect((await ongoing(c).expect(200)).body.calls.map((x: { id: string }) => x.id)).toEqual([callId]);
+    await action(c, callId, 'join').expect(200);
+
+    // Dave est ajouté au groupe pendant l'appel : il le voit et le rejoint.
+    expect((await ongoing(d).expect(200)).body.calls).toEqual([]);
+    await http()
+      .post(`/api/v1/conversations/${conv}/members`)
+      .set(bearer(a.accessToken))
+      .send({ userIds: [d.userId] })
+      .expect(201);
+    expect((await ongoing(d).expect(200)).body.calls).toHaveLength(1);
+    // Eve n'est pas membre : rien à voir, impossible d'entrer.
+    expect((await ongoing(e).expect(200)).body.calls).toEqual([]);
+    expect((await action(e, callId, 'join')).status).toBe(404);
+  });
+
   it('un même utilisateur ne participe que depuis un appareil ; rejoindre à nouveau renouvelle le pair', async () => {
     const alice = await registerAndLogin(t, 'alice');
     const bob = await registerAndLogin(t, 'bob');

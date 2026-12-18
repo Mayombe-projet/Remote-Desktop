@@ -84,6 +84,7 @@ const EXPECTED: Record<string, Kind[]> = {
   'audio/wav': ['wav'],
   'audio/ogg': ['ogg'],
   'video/webm': ['webm'],
+  'audio/webm': ['webm'],
   // Formats Office : OOXML (zip) et anciens formats (OLE).
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['zip'],
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['zip'],

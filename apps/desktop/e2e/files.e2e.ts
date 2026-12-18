@@ -140,16 +140,29 @@ test('Scénario 4 : envoyer un fichier à un autre utilisateur et le télécharg
   await expect(A.page.getByTestId('file-row').filter({ hasText: 'Compte rendu.pdf' })).toBeVisible();
   await expect(A.page.getByTestId('file-row').filter({ hasText: 'facture.pdf' })).toHaveCount(0);
 
-  // Alice crée un lien temporaire : il fonctionne sans compte.
+  // Partage direct : Bob doit d'abord être une personne de confiance pour les fichiers d'Alice.
+  await B.page.getByRole('button', { name: 'Accueil' }).click();
+  const fileName = 'Compte rendu.pdf';
   await A.page
     .getByTestId('file-row')
-    .filter({ hasText: 'Compte rendu.pdf' })
+    .filter({ hasText: fileName })
     .getByRole('button', { name: 'Partager' })
     .click();
-  await A.page.getByRole('button', { name: 'Créer' }).click();
-  const url = (await A.page.getByTestId('new-link').textContent()) ?? '';
-  expect(url).toContain('/api/v1/links/');
-  const viaLink = await fetch(url);
-  expect(viaLink.status).toBe(200);
-  expect(sha(Buffer.from(await viaLink.arrayBuffer()))).toBe(sha(PDF));
+  const panel = A.page.getByTestId('share-panel');
+  await expect(panel).toContainText('Aucun lien public');
+  await expect(panel).toContainText('Vous n’avez encore choisi personne');
+  await panel.getByRole('button', { name: 'Gérer mes personnes de confiance' }).click();
+  const trustedBox = panel.getByTestId('file-trusted-people');
+  await trustedBox.getByRole('button', { name: 'Ajouter une personne' }).click();
+  await trustedBox.getByRole('button', { name: `Faire confiance à ${bob.fullName}` }).click();
+  const send = panel.getByRole('button', { name: 'Cochez une ou plusieurs personnes' });
+  await expect(send).toBeDisabled();
+  await panel.getByRole('checkbox', { name: `Choisir ${bob.fullName}` }).check();
+  await panel.getByRole('button', { name: 'Partager avec 1 personne' }).click();
+  await expect(panel.getByTestId('share-permissions')).toContainText(bob.fullName);
+
+  // Bob, sur une autre page, voit la pastille « nouveau fichier partagé » sur Fichiers.
+  await expect(B.page.getByRole('button', { name: /^Fichiers/ }).locator('.sidebar__badge')).toHaveText('1');
+  await B.page.getByRole('button', { name: /^Fichiers/ }).click();
+  await expect(B.page.getByRole('button', { name: /^Fichiers/ }).locator('.sidebar__badge')).toHaveCount(0);
 });

@@ -27,7 +27,7 @@ export interface BureauBridge {
     /** Section et conversation affichées (évite les notifications pour ce qui est déjà visible). */
     setContext(section: AppSection, conversationId: string | null): Promise<IpcResponse<'app:set-context'>>;
     /** Pastille des non-lus sur l'icône (overlay : PNG en data URL, Windows). */
-    setBadge(count: number, overlay: string | null): Promise<IpcResponse<'app:set-badge'>>;
+    setBadge(count: number, overlay: string | null, scale?: number): Promise<IpcResponse<'app:set-badge'>>;
   };
   settings: {
     get(): Promise<IpcResponse<'settings:get'>>;
@@ -105,6 +105,10 @@ export interface BureauBridge {
     list(scope: 'mine' | 'shared'): Promise<IpcResponse<'files:list'>>;
     /** Ouvre la boîte de dialogue native puis envoie le fichier choisi. */
     pickAndUpload(): Promise<IpcResponse<'files:pick-and-upload'>>;
+    /** Dépose une note vocale enregistrée dans l'application. */
+    uploadVoice(data: Uint8Array): Promise<IpcResponse<'files:upload-voice'>>;
+    /** Octets d'une note vocale pour la lire dans le fil. */
+    audio(fileId: string): Promise<IpcResponse<'files:audio'>>;
     cancelTransfer(transferId: string): Promise<IpcResponse<'files:cancel-transfer'>>;
     download(fileId: string): Promise<IpcResponse<'files:download'>>;
     reveal(transferId: string): Promise<IpcResponse<'files:reveal'>>;
@@ -117,13 +121,10 @@ export interface BureauBridge {
       target: { userId: string } | { conversationId: string },
     ): Promise<IpcResponse<'files:share'>>;
     unshare(fileId: string, permissionId: string): Promise<IpcResponse<'files:unshare'>>;
-    links(fileId: string): Promise<IpcResponse<'files:links'>>;
-    createLink(
-      fileId: string,
-      expiresInHours: number,
-      maxDownloads?: number,
-    ): Promise<IpcResponse<'files:create-link'>>;
-    revokeLink(fileId: string, linkId: string): Promise<IpcResponse<'files:revoke-link'>>;
+    /** Personnes de confiance pour mes fichiers (seules destinataires d'un partage direct). */
+    trusted(): Promise<IpcResponse<'files:trusted'>>;
+    trust(userId: string): Promise<IpcResponse<'files:trust'>>;
+    untrust(userId: string): Promise<IpcResponse<'files:untrust'>>;
   };
   clipboard: {
     writeText(text: string): Promise<IpcResponse<'clipboard:write-text'>>;
@@ -136,6 +137,8 @@ export interface BureauBridge {
     end(callId: string): Promise<IpcResponse<'calls:end'>>;
     get(callId: string): Promise<IpcResponse<'calls:get'>>;
     history(): Promise<IpcResponse<'calls:history'>>;
+    /** Appels en cours dans mes conversations (pour les rejoindre). */
+    ongoing(): Promise<IpcResponse<'calls:ongoing'>>;
     /** Enregistrement local de l'appel (fichier dans Documents/Mosika-Desk/Enregistrements). */
     recordingStart(callId: string, title: string): Promise<IpcResponse<'calls:recording-start'>>;
     recordingChunk(recordingId: string, data: Uint8Array): Promise<IpcResponse<'calls:recording-chunk'>>;
@@ -143,8 +146,15 @@ export interface BureauBridge {
     recordingReveal(recordingId: string): Promise<IpcResponse<'calls:recording-reveal'>>;
     setMediaState(
       callId: string,
-      media: { audio: boolean; video: boolean; screen: boolean },
+      media: { audio: boolean; video: boolean; screen: boolean; recording?: boolean },
     ): Promise<IpcResponse<'calls:media-state'>>;
+  };
+  /** Enregistrements d'appels présents sur cet ordinateur. */
+  recordings: {
+    list(): Promise<IpcResponse<'recordings:list'>>;
+    reveal(name: string): Promise<IpcResponse<'recordings:reveal'>>;
+    trash(name: string): Promise<IpcResponse<'recordings:trash'>>;
+    openFolder(): Promise<IpcResponse<'recordings:open-folder'>>;
   };
   screen: {
     listSources(): Promise<IpcResponse<'screen:list-sources'>>;

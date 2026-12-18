@@ -146,6 +146,13 @@ export function SettingsPanel() {
             onChange={(remote) => save({ notifications: { remote } })}
           />
           <Switch
+            label="Fichiers partagés avec moi"
+            hint="Quand une personne de confiance ou un de vos groupes vous partage un fichier."
+            disabled={!n.enabled}
+            checked={n.files}
+            onChange={(files) => save({ notifications: { files } })}
+          />
+          <Switch
             label="Afficher le contenu des messages"
             hint="Sinon, la notification indique seulement « Nouveau message »."
             disabled={!n.enabled || !n.messages}

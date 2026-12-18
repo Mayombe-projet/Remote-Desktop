@@ -228,10 +228,263 @@ test('Enregistrement d’un appel : fichier WebM sur le disque, l’interlocuteu
   expect(bytes.byteLength).toBeGreaterThan(10_000);
   expect(bytes.subarray(0, 4).toString('hex')).toBe('1a45dfa3'); // en-tête EBML (WebM)
 
+  // La page Enregistrements liste le fichier et le lit dans l'application.
+  await A.page.getByTestId('recording-saved').getByRole('button', { name: 'OK' }).click();
+  await A.page.getByRole('button', { name: 'Raccrocher' }).click();
+  await A.page.getByRole('button', { name: /^Enregistrements/ }).click();
+  await expect(A.page.getByTestId('recording-item')).toHaveCount(1);
+  await expect(A.page.getByTestId('recording-item')).toContainText(bob.fullName);
+  const player = A.page.getByTestId('recording-player');
+  await expect
+    .poll(() => player.evaluate((v) => (v as unknown as MediaEl & { duration: number }).duration))
+    .toBeGreaterThan(3);
+
+  // Supprimer : à la corbeille, la liste se vide.
+  await A.page.getByRole('button', { name: 'Supprimer' }).click();
+  await A.page.getByRole('button', { name: 'Mettre à la corbeille' }).click();
+  await expect(A.page.getByTestId('recordings-empty')).toBeVisible();
+  expect(readdirSync(recDir)).toHaveLength(0);
+
   // Raccrocher pendant un enregistrement le finalise aussi.
+  await A.page.getByRole('button', { name: /^Conversations/ }).click();
+  await A.page.getByTestId('conversation-item').filter({ hasText: bob.fullName }).click();
+  await A.page.getByRole('button', { name: 'Appel audio' }).click();
+  await B.page.getByTestId('incoming-call').getByRole('button', { name: 'Accepter' }).click();
+  await expect(A.page.getByTestId('call-view')).toContainText(/\d\d:\d\d/);
   await A.page.getByRole('button', { name: 'Enregistrer l’appel' }).click();
   await expect(A.page.getByTestId('recording-indicator')).toBeVisible();
   await A.page.waitForTimeout(2_500);
   await A.page.getByRole('button', { name: 'Raccrocher' }).click();
-  await expect.poll(() => readdirSync(recDir).length).toBe(2);
+  await expect.poll(() => readdirSync(recDir).length).toBe(1);
+});
+
+test('Note vocale : enregistrée dans la zone de saisie, reçue et lue par l’interlocuteur', async () => {
+  const [alice, bob] = await pair('voice');
+  const A = await launchAs(alice);
+  const B = await launchAs(bob);
+  await A.page.getByTestId('conversation-item').filter({ hasText: bob.fullName }).click();
+  await B.page.getByTestId('conversation-item').filter({ hasText: alice.fullName }).click();
+
+  // Zone vide : le bouton d'envoi est le micro.
+  await A.page.getByRole('button', { name: 'Enregistrer une note vocale' }).click();
+  await expect(A.page.getByTestId('voice-recorder')).toContainText(/0:0[2-9]/);
+  // Annuler n'envoie rien.
+  await A.page.getByRole('button', { name: 'Annuler la note vocale' }).click();
+  await expect(A.page.getByTestId('voice-recorder')).toBeHidden();
+
+  await A.page.getByRole('button', { name: 'Enregistrer une note vocale' }).click();
+  await expect(A.page.getByTestId('voice-recorder')).toContainText(/0:0[3-9]/);
+  await A.page.getByRole('button', { name: 'Envoyer la note vocale' }).click();
+
+  // Bob la reçoit et l'écoute : la durée (≈ 3 s) s'affiche et la lecture avance.
+  const note = B.page.getByTestId('voice-note');
+  await expect(note).toBeVisible();
+  await note.getByRole('button', { name: 'Écouter la note vocale' }).click();
+  await expect(note).toContainText(/\/ 0:0[2-9]/);
+  await expect(note.getByRole('button', { name: 'Mettre en pause' })).toBeVisible();
+  await expect(A.page.getByTestId('voice-note')).toBeVisible();
+});
+
+test('Groupe : un membre qui a refusé voit l’appel en cours et le rejoint', async () => {
+  const [alice, bob] = await pair('grp');
+  const s = Date.now().toString(36);
+  const carol = { username: `c_grp_${s}`, fullName: `Carol grp ${s}` };
+  const { user } = await api<{ user: { id: string } }>('POST', '/auth/register', {
+    email: `${carol.username}@example.com`,
+    username: carol.username,
+    fullName: carol.fullName,
+    password: PASSWORD,
+  });
+  const ids = await Promise.all(
+    [bob].map(async (u) => {
+      const l = await api<{ accessToken: string; user: { id: string } }>('POST', '/auth/login', {
+        identifier: u.username,
+        password: PASSWORD,
+        device: {
+          installationId: crypto.randomUUID(),
+          name: 'setup',
+          platform: 'win32',
+          osVersion: '10',
+          appVersion: '0.1.0',
+        },
+      });
+      return l.user.id;
+    }),
+  );
+  const owner = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: alice.username,
+    password: PASSWORD,
+    device: {
+      installationId: crypto.randomUUID(),
+      name: 'setup',
+      platform: 'win32',
+      osVersion: '10',
+      appVersion: '0.1.0',
+    },
+  });
+  const title = `Équipe ${s}`;
+  await api(
+    'POST',
+    '/conversations',
+    { type: 'GROUP', title, memberIds: [...ids, user.id] },
+    owner.accessToken,
+  );
+
+  const A = await launchAs(alice);
+  const B = await launchAs(bob);
+  const C = await launchAs(carol);
+  await A.page.getByTestId('conversation-item').filter({ hasText: title }).click();
+  await C.page.getByTestId('conversation-item').filter({ hasText: title }).click();
+  await A.page.getByRole('button', { name: 'Appel audio' }).click();
+  await B.page.getByTestId('incoming-call').getByRole('button', { name: 'Accepter' }).click();
+  await C.page.getByTestId('incoming-call').getByRole('button', { name: 'Refuser' }).first().click();
+
+  // Carol voit l'appel en cours dans le groupe, avec qui y participe, et le rejoint.
+  const banner = C.page.getByTestId('ongoing-call');
+  await expect(banner).toContainText('Appel audio en cours');
+  await expect(banner).toContainText('2 participants');
+  await expect(C.page.getByRole('button', { name: 'Appel audio' })).toBeDisabled();
+  await banner.getByRole('button', { name: 'Rejoindre' }).click();
+  await expect(C.page.getByTestId('call-view')).toBeVisible();
+  await expect(banner).toBeHidden();
+  // Alice et Bob la voient arriver.
+  await expect(A.page.getByTestId('call-view')).toContainText(carol.fullName);
+  await expect(B.page.getByTestId('call-view')).toContainText(carol.fullName);
+});
+
+test('Groupes : seuls les membres les voient ; un membre retiré le perd aussitôt', async () => {
+  const [alice, bob] = await pair('vis');
+  const s = Date.now().toString(36);
+  const carol = { username: `c_vis_${s}`, fullName: `Carol vis ${s}` };
+  await api('POST', '/auth/register', {
+    email: `${carol.username}@example.com`,
+    username: carol.username,
+    fullName: carol.fullName,
+    password: PASSWORD,
+  });
+  const device = () => ({
+    installationId: crypto.randomUUID(),
+    name: 'setup',
+    platform: 'win32',
+    osVersion: '10',
+    appVersion: '0.1.0',
+  });
+  const owner = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: alice.username,
+    password: PASSWORD,
+    device: device(),
+  });
+  const bobLogin = await api<{ user: { id: string } }>('POST', '/auth/login', {
+    identifier: bob.username,
+    password: PASSWORD,
+    device: device(),
+  });
+  const title = `Secret ${s}`;
+  const g = await api<{ conversation: { id: string } }>(
+    'POST',
+    '/conversations',
+    { type: 'GROUP', title, memberIds: [bobLogin.user.id] },
+    owner.accessToken,
+  );
+
+  const B = await launchAs(bob);
+  const C = await launchAs(carol);
+  // Carol n'est pas membre : le groupe n'existe pas pour elle (liste, filtre « Groupes », recherche).
+  await C.page.getByRole('radio', { name: 'Groupes' }).check();
+  await expect(C.page.getByTestId('conversation-item')).toHaveCount(0);
+  await C.page.getByPlaceholder('Rechercher une conversation').fill('Secret');
+  await expect(C.page.getByTestId('conversation-item')).toHaveCount(0);
+
+  // Bob le voit et l'ouvre ; Alice le retire : le groupe disparaît chez lui sans recharger.
+  const item = B.page.getByTestId('conversation-item').filter({ hasText: title });
+  await item.click();
+  await expect(B.page.getByRole('heading', { name: title })).toBeVisible();
+  await api(
+    'DELETE',
+    `/conversations/${g.conversation.id}/members/${bobLogin.user.id}`,
+    undefined,
+    owner.accessToken,
+  );
+  await expect(item).toHaveCount(0);
+  await expect(B.page.getByRole('heading', { name: title })).toHaveCount(0);
+});
+
+test('Appel reçu application réduite ou rangée : carte d’appel flottante, décrocher ou refuser', async () => {
+  const [alice, bob] = await pair('min');
+  const A = await launchAs(alice);
+  const B = await launchAs(bob);
+  const main = () =>
+    B.app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => !x.webContents.getURL().startsWith('data:'));
+      return w ? { visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused() } : null;
+    });
+  // Carte flottante : fenêtre séparée, au-dessus de tout, sans script ; on la pilote comme une page.
+  const popup = async () => {
+    await expect
+      .poll(() => B.app.windows().some((p) => p.url().startsWith('data:text/html')), { timeout: 10_000 })
+      .toBe(true);
+    const found = B.app.windows().find((p) => p.url().startsWith('data:text/html'));
+    if (!found) throw new Error('carte d’appel introuvable');
+    return found;
+  };
+  const popupGone = () =>
+    expect.poll(() => B.app.windows().filter((p) => p.url().startsWith('data:text/html')).length).toBe(0);
+  const call = async () => {
+    await A.page.getByTestId('conversation-item').filter({ hasText: bob.fullName }).click();
+    await A.page.getByRole('button', { name: 'Appel audio' }).click();
+  };
+  const hide = (how: 'minimize' | 'hide') =>
+    B.app.evaluate(({ BrowserWindow }, h) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      if (h === 'minimize') w?.minimize();
+      else w?.hide();
+    }, how);
+
+  // 1. Réduite : la carte apparaît, ça sonne ; « Décrocher » ouvre l'application dans l'appel.
+  await hide('minimize');
+  await expect.poll(main).toMatchObject({ minimized: true });
+  await call();
+  let card = await popup();
+  await expect(card.locator('body')).toContainText(alice.fullName);
+  await expect(card.locator('body')).toContainText('Appel audio entrant');
+  expect(
+    await B.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().startsWith('data:'))
+        ?.isAlwaysOnTop(),
+    ),
+  ).toBe(true);
+  await expect
+    .poll(() =>
+      B.app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some((w) => w.webContents.isCurrentlyAudible()),
+      ),
+    )
+    .toBe(true);
+  await expect.poll(main).toMatchObject({ minimized: true });
+  await card.screenshot({
+    path: 'C:/Users/Administrateur/AppData/Local/Temp/claude/s/571928795080/scratchpad/popup.png',
+  });
+  await card.getByRole('link', { name: 'Décrocher' }).click();
+  await popupGone();
+  await expect.poll(main).toMatchObject({ visible: true, minimized: false });
+  await expect(B.page.getByTestId('call-view')).toBeVisible();
+  await A.page.getByRole('button', { name: 'Raccrocher' }).click();
+  await expect(B.page.getByTestId('call-view')).toBeHidden();
+
+  // 2. Rangée dans la zone de notification : « Refuser » refuse sans ouvrir l'application.
+  await hide('hide');
+  await expect.poll(main).toMatchObject({ visible: false });
+  await call();
+  card = await popup();
+  await card.getByRole('link', { name: 'Refuser' }).click();
+  await popupGone();
+  await expect(A.page.getByTestId('call-view')).toBeHidden({ timeout: 10_000 });
+  await expect.poll(main).toMatchObject({ visible: false });
+
+  // 3. L'appelant raccroche avant la réponse : la carte disparaît d'elle-même.
+  await call();
+  await popup();
+  await A.page.getByRole('button', { name: 'Raccrocher' }).click();
+  await popupGone();
 });

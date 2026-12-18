@@ -55,11 +55,9 @@ import {
   remoteTerminatedEventSchema,
 } from '../remote/schemas.js';
 import {
-  createdLinkSchema,
-  createLinkSchema,
-  fileLinkSchema,
   filePermissionSchema,
   fileSchema,
+  fileSharedEventSchema,
   fileTransferEventSchema,
   renameFileSchema,
 } from '../files/schemas.js';
@@ -109,12 +107,25 @@ export const rendererLoginSchema = z.union([
   z.object({ mfa: rendererMfaChallengeSchema }),
 ]);
 
+export const VOICE_NOTE_MAX_BYTES = 10 * 1024 * 1024;
+/** Durée maximale d'une note vocale. */
+export const VOICE_NOTE_MAX_SECONDS = 5 * 60;
+
+/** Nom de fichier d'enregistrement : jamais de chemin (pas de « / », « \\ » ni « .. »). */
+const recordingName = z
+  .string()
+  .min(6)
+  .max(200)
+  .regex(/^[^\\/:*?"<>|]+\.webm$/)
+  .refine((n) => !n.includes('..'));
+
 const passwordOnly = z.object({ password: z.string().min(1).max(128) });
 
 export const appSectionSchema = z.enum([
   'dashboard',
   'conversations',
   'calls',
+  'recordings',
   'files',
   'devices',
   'remote',
@@ -173,6 +184,8 @@ export const ipcContract = {
         .max(40_000)
         .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/)
         .nullable(),
+      /** Échelle de l'écran pour laquelle la pastille est dessinée (1 = 16 px, 1,5 = 24 px…). */
+      scale: z.number().min(1).max(4).default(1),
     }),
     response: z.null(),
   },
@@ -345,6 +358,18 @@ export const ipcContract = {
     request: z.undefined(),
     response: result(fileSchema.nullable()),
   },
+  /** Note vocale enregistrée dans l'application : déposée comme un fichier (WebM audio, 10 Mo max). */
+  'files:upload-voice': {
+    request: z.object({
+      data: z.instanceof(Uint8Array).refine((d) => d.byteLength > 0 && d.byteLength <= VOICE_NOTE_MAX_BYTES),
+    }),
+    response: result(fileSchema),
+  },
+  /** Octets d'une note vocale (audio/webm, ogg, mpeg, wav ; 10 Mo max), pour la lire dans le fil. */
+  'files:audio': {
+    request: z.object({ fileId: uuid }),
+    response: result(z.object({ mimeType: z.string(), base64: z.string() })),
+  },
   'files:cancel-transfer': {
     request: z.object({ transferId: uuid }),
     response: z.object({ canceled: z.boolean() }),
@@ -384,18 +409,6 @@ export const ipcContract = {
     request: z.object({ fileId: uuid, permissionId: uuid }),
     response: result(z.null()),
   },
-  'files:links': {
-    request: z.object({ fileId: uuid }),
-    response: result(z.array(fileLinkSchema)),
-  },
-  'files:create-link': {
-    request: createLinkSchema.extend({ fileId: uuid }),
-    response: result(createdLinkSchema),
-  },
-  'files:revoke-link': {
-    request: z.object({ fileId: uuid, linkId: uuid }),
-    response: result(z.null()),
-  },
   /** Copie de texte dans le presse-papiers (le renderer n'a pas la permission d'écrire). */
   'clipboard:write-text': {
     request: z.object({ text: z.string().min(1).max(2048) }),
@@ -416,6 +429,8 @@ export const ipcContract = {
   'calls:end': { request: z.object({ callId: uuid }), response: result(z.null()) },
   'calls:get': { request: z.object({ callId: uuid }), response: result(callSchema) },
   'calls:history': { request: z.undefined(), response: result(z.array(callSchema)) },
+  /** Appels en cours dans mes conversations, que je peux rejoindre. */
+  'calls:ongoing': { request: z.undefined(), response: result(z.array(callSchema)) },
   /** Enregistrement local d'un appel : fichier écrit par morceaux par le processus principal. */
   'calls:recording-start': {
     request: z.object({ callId: uuid, title: z.string().max(200) }),
@@ -432,6 +447,28 @@ export const ipcContract = {
     request: z.object({ recordingId: uuid }),
     response: result(z.object({ fileName: z.string(), bytes: z.number().int() })),
   },
+  /** Enregistrements présents dans le dossier (les plus récents d'abord). */
+  'recordings:list': {
+    request: z.undefined(),
+    response: result(
+      z.object({
+        folder: z.string(),
+        items: z.array(
+          z.object({
+            name: z.string(),
+            bytes: z.number().int(),
+            createdAt: z.string(),
+            /** Encore en cours d'écriture. */
+            recording: z.boolean(),
+          }),
+        ),
+      }),
+    ),
+  },
+  'recordings:reveal': { request: z.object({ name: recordingName }), response: result(z.null()) },
+  /** Mise à la corbeille Windows (récupérable). */
+  'recordings:trash': { request: z.object({ name: recordingName }), response: result(z.null()) },
+  'recordings:open-folder': { request: z.undefined(), response: result(z.null()) },
   /** Montre le dernier enregistrement terminé dans l'explorateur de fichiers. */
   'calls:recording-reveal': { request: z.object({ recordingId: uuid }), response: result(z.null()) },
   'calls:media-state': {
@@ -468,6 +505,10 @@ export const ipcContract = {
   'remote:hide': { request: z.object({ sessionId: uuid }), response: result(z.null()) },
   'remote:clear-history': { request: z.undefined(), response: result(z.number().int()) },
   'remote:trusted': { request: z.undefined(), response: result(z.array(trustedPersonSchema)) },
+  /** Personnes de confiance pour MES fichiers (seules destinataires possibles d'un partage direct). */
+  'files:trusted': { request: z.undefined(), response: result(z.array(trustedPersonSchema)) },
+  'files:trust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
+  'files:untrust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
   'remote:trust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
   'remote:untrust': { request: z.object({ userId: uuid }), response: result(z.array(trustedPersonSchema)) },
   'remote:get': { request: z.object({ sessionId: uuid }), response: result(remoteSessionSchema) },
@@ -553,6 +594,8 @@ export const rendererEventContract = {
   'conversation:updated': conversationEventSchema,
   'file:transfer': fileTransferEventSchema,
   'call:incoming': callEventSchema,
+  /** Bouton de la carte d'appel flottante (hors de la fenêtre) : décrocher ou refuser. */
+  'call:popup-action': z.object({ callId: uuid, action: z.enum(['accept', 'accept-audio', 'reject']) }),
   'call:accepted': callEventSchema,
   'call:rejected': callEventSchema,
   'call:ended': callEndedEventSchema,
@@ -564,6 +607,7 @@ export const rendererEventContract = {
   'remote:rejected': remoteRejectedEventSchema,
   'remote:terminated': remoteTerminatedEventSchema,
   'remote:controller-ready': remoteControllerReadyEventSchema,
+  'file:shared': fileSharedEventSchema,
   /** Ordinateur contrôlé : le propriétaire a consenti, démarrer la diffusion de l'écran. */
   'remote:host-start': z.object({
     connection: remoteConnectionSchema,

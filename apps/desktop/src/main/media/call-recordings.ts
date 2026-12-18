@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, type WriteStream } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 
 /** Au-delà, l'enregistrement est refusé (≈ 4 h à 1 Mbit/s) : protège le disque. */
 const MAX_BYTES = 2 * 1024 * 1024 * 1024;
@@ -21,7 +21,59 @@ export class CallRecordings {
   private readonly open = new Map<string, Recording>();
   private readonly done = new Map<string, string>();
 
-  constructor(private readonly deps: { folder(): string; reveal(path: string): void }) {}
+  constructor(
+    private readonly deps: {
+      folder(): string;
+      reveal(path: string): void;
+      trash(path: string): Promise<void>;
+    },
+  ) {}
+
+  folder(): string {
+    return this.deps.folder();
+  }
+
+  /** Fichiers du dossier, les plus récents d'abord. */
+  async list(): Promise<{ name: string; bytes: number; createdAt: string; recording: boolean }[]> {
+    const folder = this.deps.folder();
+    const names = await readdir(folder).catch(() => [] as string[]);
+    const busy = new Set([...this.open.values()].map((r) => r.fileName));
+    const items = await Promise.all(
+      names
+        .filter((n) => n.toLowerCase().endsWith('.webm'))
+        .map(async (name) => {
+          const s = await stat(join(folder, name)).catch(() => null);
+          if (!s?.isFile()) return null;
+          return { name, bytes: s.size, createdAt: s.birthtime.toISOString(), recording: busy.has(name) };
+        }),
+    );
+    return items
+      .filter((i): i is NonNullable<typeof i> => i !== null)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /**
+   * Chemin d'un fichier du dossier à partir de son seul nom : tout ce qui sortirait du dossier
+   * (séparateurs, « .. ») ou n'est pas un .webm est refusé.
+   */
+  resolve(name: string): string | null {
+    if (basename(name) !== name || name.includes('..') || !name.toLowerCase().endsWith('.webm')) return null;
+    return join(this.deps.folder(), name);
+  }
+
+  revealByName(name: string): boolean {
+    const path = this.resolve(name);
+    if (!path) return false;
+    this.deps.reveal(path);
+    return true;
+  }
+
+  async trash(name: string): Promise<boolean> {
+    const path = this.resolve(name);
+    if (!path || [...this.open.values()].some((r) => r.fileName === name)) return false;
+    await this.deps.trash(path);
+    return true;
+  }
 
   async start(title: string, now = new Date()): Promise<string> {
     const folder = this.deps.folder();

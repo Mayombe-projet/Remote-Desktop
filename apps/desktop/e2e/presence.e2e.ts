@@ -53,7 +53,7 @@ test('Pastille des non-lus sur l’icône ; fermer la fenêtre la range sans qui
   await expect(A.page.locator('.sidebar__badge').first()).toHaveText('1');
   await expect
     .poll(() => A.app.evaluate(() => (globalThis as Spy).__overlay?.at(-1)))
-    .toEqual({ empty: false, size: 32, label: '1 message non lu' });
+    .toEqual({ empty: false, size: 16, label: '1 message non lu' });
 
   // Fermer la fenêtre : elle est rangée dans la zone de notification, l'application continue.
   await A.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());

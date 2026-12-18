@@ -45,6 +45,8 @@ export class Ringer {
     const play = () => {
       const ctx = this.ctx;
       if (!ctx) return;
+      // Contexte audio suspendu (application en arrière-plan, aucun clic récent) : on le relance.
+      if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
       const t0 = ctx.currentTime + 0.02;
       for (const [freq, at] of pattern.notes) {
         const osc = ctx.createOscillator();

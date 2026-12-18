@@ -64,6 +64,11 @@ interface CallsApi {
   savedRecording: { id: string; fileName: string } | null;
   revealRecording(): void;
   dismissSavedRecording(): void;
+  /**
+   * Appels en cours dans mes conversations auxquels je ne participe pas (refusé, quitté, ajouté au
+   * groupe après le début…) : je peux les rejoindre avec `accept`.
+   */
+  ongoing: Call[];
 }
 
 const CallsContext = createContext<CallsApi | null>(null);
@@ -107,6 +112,17 @@ export function CallsProvider({ children }: { children: ReactNode }) {
   const activeRef = useRef<ActiveCall | null>(null);
   activeRef.current = active;
   const recorder = useRef<{ id: string; rec: CallRecorder } | null>(null);
+  const [ongoingCalls, setOngoingCalls] = useState<Call[]>([]);
+  const upsertOngoing = useCallback((call: Call) => {
+    setOngoingCalls((list) => {
+      const rest = list.filter((c) => c.id !== call.id);
+      return call.status === 'RINGING' || call.status === 'ACTIVE' ? [call, ...rest] : rest;
+    });
+  }, []);
+  const refreshOngoing = useCallback(async () => {
+    const r = await window.bureau.calls.ongoing();
+    if (r.ok) setOngoingCalls(r.data);
+  }, []);
   const [savedRecording, setSavedRecording] = useState<{ id: string; fileName: string } | null>(null);
 
   /** Arrête l'enregistrement en cours et referme le fichier (fin d'appel comprise). */
@@ -443,14 +459,42 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       dismissSavedRecording() {
         setSavedRecording(null);
       },
+      ongoing: ongoingCalls.filter(
+        (c) =>
+          c.id !== active?.call.id &&
+          !incoming.some((i) => i.id === c.id) &&
+          // Déjà dans l'appel depuis un autre de mes appareils : rien à rejoindre ici.
+          !c.participants.some((p) => p.user.id === myId && p.status === 'JOINED') &&
+          c.participants.some((p) => p.status === 'JOINED'),
+      ),
     }),
-    [incoming, active, notice, connect, cleanup, watchTrack, finishRecording, savedRecording, myId],
+    [
+      incoming,
+      active,
+      notice,
+      connect,
+      cleanup,
+      watchTrack,
+      finishRecording,
+      savedRecording,
+      myId,
+      ongoingCalls,
+    ],
   );
 
   useRendererEvents((event) => {
     switch (event.type) {
+      case 'call:popup-action': {
+        // Décroché ou refusé depuis la carte flottante (application réduite ou en arrière-plan).
+        const call = incoming.find((c) => c.id === event.payload.callId);
+        if (!call) return;
+        if (event.payload.action === 'reject') void api.reject(call);
+        else void api.accept(call, { audioOnly: event.payload.action === 'accept-audio' });
+        return;
+      }
       case 'call:incoming': {
         const call = event.payload.call;
+        upsertOngoing(call);
         if (activeRef.current?.call.id === call.id) return;
         setIncoming((list) => [...list.filter((c) => c.id !== call.id), call]);
         return;
@@ -458,6 +502,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       case 'call:accepted':
       case 'call:rejected': {
         const call = event.payload.call;
+        upsertOngoing(call);
         if (activeRef.current?.call.id === call.id) setActive((a) => (a ? { ...a, call } : a));
         // Décroché ou refusé depuis un autre de mes appareils : la sonnerie s'arrête ici.
         const mine = call.participants.find((p) => p.user.id === myId);
@@ -466,6 +511,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
       }
       case 'call:ended':
         setIncoming((list) => list.filter((c) => c.id !== event.payload.callId));
+        setOngoingCalls((list) => list.filter((c) => c.id !== event.payload.callId));
         if (activeRef.current?.call.id === event.payload.callId) {
           const reasons = {
             ended: 'Appel terminé.',
@@ -497,6 +543,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
         setIncoming([]);
         return;
       case 'realtime:status': {
+        if (event.payload.connected) void refreshOngoing();
         const a = activeRef.current;
         if (!event.payload.connected || !a) return;
         // Reconnexion : l'appel a pu se terminer, ou m'avoir retiré, pendant la coupure.
@@ -533,8 +580,9 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     if (auth.status !== 'authenticated') {
       cleanup();
       setIncoming([]);
-    }
-  }, [auth.status, cleanup]);
+      setOngoingCalls([]);
+    } else void refreshOngoing();
+  }, [auth.status, cleanup, refreshOngoing]);
 
   return <CallsContext.Provider value={api}>{children}</CallsContext.Provider>;
 }

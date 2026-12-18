@@ -1,3 +1,4 @@
+import { VoiceRecorder } from './VoiceRecorder';
 import { MESSAGE_MAX_LENGTH, type Message } from '@bureau/shared';
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
@@ -55,6 +56,9 @@ interface Props {
   onSaveEdit(message: Message, body: string): void;
   /** Joindre un fichier (choisi dans la boîte de dialogue native du système). */
   onAttach(): void;
+  /** Note vocale enregistrée (WebM audio). */
+  onVoice(data: Uint8Array): void;
+  onVoiceError(message: string): void;
 }
 
 /**
@@ -69,7 +73,10 @@ export function Composer({
   onSend,
   onSaveEdit,
   onAttach,
+  onVoice,
+  onVoiceError,
 }: Props) {
+  const [voice, setVoice] = useState(false);
   const { settings } = useSettings();
   const { enterToSend, shareTyping, keepDrafts } = settings.chat;
   const [text, setText] = useState(() => (keepDrafts ? drafts.get(conversationId) : ''));
@@ -201,59 +208,84 @@ export function Composer({
           ))}
         </div>
       )}
-      <div className="composer__row">
-        {!editing && (
+      {voice ? (
+        <VoiceRecorder
+          deviceId={settings.calls.microphoneId}
+          onSend={(data) => {
+            setVoice(false);
+            onVoice(data);
+          }}
+          onCancel={() => setVoice(false)}
+          onError={onVoiceError}
+        />
+      ) : (
+        <div className="composer__row">
+          {!editing && (
+            <button
+              type="button"
+              className="composer__icon"
+              onClick={onAttach}
+              aria-label="Joindre"
+              title="Joindre un fichier"
+            >
+              <Icon name="paperclip" size={18} />
+            </button>
+          )}
           <button
             type="button"
             className="composer__icon"
-            onClick={onAttach}
-            aria-label="Joindre"
-            title="Joindre un fichier"
+            aria-label="Emojis"
+            title="Emojis"
+            aria-expanded={emojis}
+            onClick={() => setEmojis((v) => !v)}
           >
-            <Icon name="paperclip" size={18} />
+            <Icon name="smile" size={18} />
           </button>
-        )}
-        <button
-          type="button"
-          className="composer__icon"
-          aria-label="Emojis"
-          title="Emojis"
-          aria-expanded={emojis}
-          onClick={() => setEmojis((v) => !v)}
-        >
-          <Icon name="smile" size={18} />
-        </button>
-        <textarea
-          ref={input}
-          aria-label="Message"
-          placeholder={
-            enterToSend
-              ? 'Écrire un message… (Maj+Entrée pour aller à la ligne)'
-              : 'Écrire un message… (Ctrl+Entrée pour envoyer)'
-          }
-          rows={1}
-          maxLength={MESSAGE_MAX_LENGTH}
-          value={text}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={stopTyping}
-        />
-        {remaining < 200 && (
-          <span className={`composer__count ${remaining < 20 ? 'composer__count--low' : ''}`}>
-            {remaining}
-          </span>
-        )}
-        <button
-          type="button"
-          className="composer__send"
-          onClick={submit}
-          disabled={!text.trim()}
-          aria-label={editing ? 'Enregistrer' : 'Envoyer'}
-          title={editing ? 'Enregistrer la modification' : 'Envoyer'}
-        >
-          <Icon name={editing ? 'check' : 'send'} size={18} />
-        </button>
-      </div>
+          <textarea
+            ref={input}
+            aria-label="Message"
+            placeholder={
+              enterToSend
+                ? 'Écrire un message… (Maj+Entrée pour aller à la ligne)'
+                : 'Écrire un message… (Ctrl+Entrée pour envoyer)'
+            }
+            rows={1}
+            maxLength={MESSAGE_MAX_LENGTH}
+            value={text}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            onBlur={stopTyping}
+          />
+          {remaining < 200 && (
+            <span className={`composer__count ${remaining < 20 ? 'composer__count--low' : ''}`}>
+              {remaining}
+            </span>
+          )}
+          {!editing && !text.trim() ? (
+            // Zone vide : le bouton d'envoi devient le micro (note vocale).
+            <button
+              type="button"
+              className="composer__send"
+              onClick={() => setVoice(true)}
+              aria-label="Enregistrer une note vocale"
+              title="Note vocale"
+            >
+              <Icon name="mic" size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="composer__send"
+              onClick={submit}
+              disabled={!text.trim()}
+              aria-label={editing ? 'Enregistrer' : 'Envoyer'}
+              title={editing ? 'Enregistrer la modification' : 'Envoyer'}
+            >
+              <Icon name={editing ? 'check' : 'send'} size={18} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

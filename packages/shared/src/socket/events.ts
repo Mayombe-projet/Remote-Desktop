@@ -45,6 +45,9 @@ export const SocketEvent = {
   RemoteTerminated: 'remote:terminated',
   /** À l'appareil hôte : le contrôleur a rejoint la session (identifiant de pair à appeler). */
   RemoteControllerReady: 'remote:controller-ready',
+  // Fichiers
+  /** Un fichier vient d'être partagé avec moi (directement ou avec un de mes groupes). */
+  FileShared: 'file:shared',
 } as const;
 
 export type SocketEventName = (typeof SocketEvent)[keyof typeof SocketEvent];

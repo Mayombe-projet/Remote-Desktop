@@ -30,6 +30,8 @@ export function NavigationProvider({ myId, children }: { myId: string; children:
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [calls, setCalls] = useState<Call[] | null>(null);
   const [callsSeenAt, setCallsSeenAt] = useState(() => localStorage.getItem(CALLS_SEEN_KEY) ?? '');
+  /** Fichiers partagés avec moi depuis ma dernière visite de la page Fichiers. */
+  const [newShares, setNewShares] = useState(0);
 
   const reloadConversations = useCallback(() => {
     void window.bureau.conversations.list().then((r) => r.ok && setConversations(r.data));
@@ -45,6 +47,7 @@ export function NavigationProvider({ myId, children }: { myId: string; children:
 
   useEffect(() => {
     void window.bureau.app.setContext(section, section === 'conversations' ? conversationId : null);
+    if (section === 'files') setNewShares(0);
     if (section === 'calls') {
       const now = new Date().toISOString();
       localStorage.setItem(CALLS_SEEN_KEY, now);
@@ -69,6 +72,9 @@ export function NavigationProvider({ myId, children }: { myId: string; children:
       case 'call:ended':
       case 'call:incoming':
         reloadCalls();
+        return;
+      case 'file:shared':
+        setNewShares((n) => (section === 'files' ? 0 : n + 1));
         return;
       case 'realtime:status':
         if (event.payload.connected) {
@@ -96,8 +102,12 @@ export function NavigationProvider({ myId, children }: { myId: string; children:
         (c.status === 'MISSED' || c.status === 'REJECTED') &&
         c.createdAt > callsSeenAt,
     ).length;
-    return { conversations: unread, calls: section === 'calls' ? 0 : missed };
-  }, [conversations, calls, conversationId, section, myId, callsSeenAt]);
+    return {
+      conversations: unread,
+      calls: section === 'calls' ? 0 : missed,
+      files: section === 'files' ? 0 : newShares,
+    };
+  }, [conversations, calls, conversationId, section, myId, callsSeenAt, newShares]);
 
   const api = useMemo(
     () => ({ section, conversationId, go, badges, conversations, reloadConversations, calls }),

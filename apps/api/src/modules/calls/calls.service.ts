@@ -106,6 +106,23 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
     return rows.map((r) => this.toCall(r, userId));
   }
 
+  /**
+   * Appels en cours dans les conversations dont l'utilisateur est membre actif (même s'il n'a pas
+   * été invité : membre ajouté après le début, appel refusé ou quitté) : il peut les rejoindre.
+   */
+  async ongoing(userId: string): Promise<Call[]> {
+    const rows = await this.prisma.call.findMany({
+      where: {
+        status: { in: [...ONGOING] },
+        conversation: { members: { some: { userId, leftAt: null } } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: callInclude,
+    });
+    return rows.map((r) => this.toCall(r, userId));
+  }
+
   async get(userId: string, callId: string): Promise<Call> {
     const row = await this.requireVisible(userId, callId);
     return this.toCall(row, userId);

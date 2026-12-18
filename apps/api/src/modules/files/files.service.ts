@@ -1,19 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import {
   type completeUploadSchema,
-  type createLinkSchema,
   type FileInfo,
-  type FileLinkInfo,
   type FilePermissionInfo,
+  type FileSharedEvent,
+  MAX_TRUSTED_PEOPLE,
   PREVIEWABLE_IMAGE_TYPES,
   type shareFileSchema,
   type startUploadSchema,
+  type TrustedPerson,
   type UploadPlan,
+  SocketEvent,
 } from '@bureau/shared';
 import {
   BadRequestException,
   ConflictException,
-  GoneException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -28,6 +30,8 @@ import { ENV, type Env } from '../../config/env';
 import { AuditService } from '../audit/audit.service';
 import { TokenService } from '../auth/token.service';
 import { ChatAccess } from '../chat/chat-access';
+import { toUserRef, userRefSelect } from '../chat/chat-mapper';
+import { RealtimeServer } from '../realtime/realtime-server';
 import { PrismaService } from '../prisma/prisma.service';
 import { INSPECT_BYTES, inspect } from './content-inspector';
 import { FileAccess, type FileRow, fileSelect, readableBy, toFileInfo } from './file-access';
@@ -36,7 +40,6 @@ import { OBJECT_STORAGE, type ObjectStorage } from './object-storage';
 type StartInput = z.output<typeof startUploadSchema>;
 type CompleteInput = z.output<typeof completeUploadSchema>;
 type ShareInput = z.output<typeof shareFileSchema>;
-type LinkInput = z.output<typeof createLinkSchema>;
 
 /** Uploads non finalisés au-delà de ce délai : abandonnés et nettoyés. */
 export const PENDING_TTL_MS = 24 * 3600 * 1000;
@@ -56,6 +59,7 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
     @Inject(ChatAccess) private readonly chat: ChatAccess,
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(RealtimeServer) private readonly realtime: RealtimeServer,
   ) {}
 
   onModuleInit(): void {
@@ -256,6 +260,13 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
         where: { id: target.userId, status: 'ACTIVE', deletedAt: null },
       });
       if (!user) throw new BadRequestException('Utilisateur introuvable');
+      // Partage direct : uniquement avec une personne de confiance (jamais avec un inconnu).
+      const trusted = await this.prisma.fileTrust.findUnique({
+        where: { ownerId_trustedUserId: { ownerId: userId, trustedUserId: target.userId } },
+      });
+      if (!trusted) {
+        throw new ForbiddenException('Ajoutez d’abord cette personne à vos personnes de confiance');
+      }
       const p = await this.prisma.filePermission.upsert({
         where: { fileId_granteeUserId: { fileId, granteeUserId: target.userId } },
         create: { fileId, granteeUserId: target.userId, grantedById: userId },
@@ -285,7 +296,37 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
     const all = await this.listPermissions(userId, fileId);
     const created = all.find((p) => p.id === permissionId);
     if (!created) throw new NotFoundException('Partage introuvable');
+    await this.notifyShared(userId, file, target);
     return created;
+  }
+
+  /** Prévient en temps réel le(s) destinataire(s) d'un nouveau partage (jamais le propriétaire). */
+  private async notifyShared(ownerId: string, file: FileRow, target: ShareInput): Promise<void> {
+    const owner = await this.prisma.user.findUnique({ where: { id: ownerId }, select: userRefSelect });
+    if (!owner) return;
+    let recipients: string[];
+    let conversation: FileSharedEvent['conversation'] = null;
+    if ('userId' in target) recipients = [target.userId];
+    else {
+      const conv = await this.prisma.conversation.findUnique({
+        where: { id: target.conversationId },
+        select: { id: true, title: true, members: { where: { leftAt: null }, select: { userId: true } } },
+      });
+      if (!conv) return;
+      recipients = conv.members.map((m) => m.userId).filter((id) => id !== ownerId);
+      conversation = { id: conv.id, title: conv.title ?? 'Conversation privée' };
+    }
+    const payload: FileSharedEvent = {
+      file: {
+        id: file.id,
+        displayName: file.displayName,
+        mimeType: file.mimeType,
+        sizeBytes: Number(file.sizeBytes),
+      },
+      sharedBy: toUserRef(owner),
+      conversation,
+    };
+    this.realtime.toUsers(recipients, SocketEvent.FileShared, payload);
   }
 
   async listPermissions(userId: string, fileId: string): Promise<FilePermissionInfo[]> {
@@ -329,75 +370,74 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  // ─────────────────────────── Liens temporaires ───────────────────────────
+  // ─────────────────────────── Personnes de confiance ───────────────────────────
 
-  async createLink(
-    userId: string,
-    fileId: string,
-    input: LinkInput,
-    meta: RequestMeta,
-  ): Promise<{ link: FileLinkInfo; url: string }> {
-    const file = await this.access.requireOwned(userId, fileId);
-    if (file.status !== 'READY') throw new ConflictException('Fichier indisponible');
-    const { token, hash } = this.tokens.generateOpaque();
-    const row = await this.prisma.fileShare.create({
-      data: {
-        fileId,
-        createdById: userId,
-        tokenHash: hash,
-        expiresAt: new Date(Date.now() + input.expiresInHours * 3600 * 1000),
-        maxDownloads: input.maxDownloads ?? null,
-      },
+  async trusted(ownerId: string): Promise<TrustedPerson[]> {
+    const rows = await this.prisma.fileTrust.findMany({
+      where: { ownerId, trusted: { status: 'ACTIVE', deletedAt: null } },
+      include: { trusted: { select: userRefSelect } },
+      orderBy: { createdAt: 'asc' },
     });
-    await this.audit.log({
-      action: 'file.link_created',
-      actorUserId: userId,
-      targetType: 'file',
-      targetId: fileId,
-      metadata: { expiresInHours: input.expiresInHours, maxDownloads: input.maxDownloads ?? null },
-      ...meta,
-    });
-    return { link: toLink(row), url: `${this.env.APP_URL}/api/v1/links/${token}` };
-  }
-
-  async listLinks(userId: string, fileId: string): Promise<FileLinkInfo[]> {
-    await this.access.requireOwned(userId, fileId);
-    const rows = await this.prisma.fileShare.findMany({ where: { fileId }, orderBy: { createdAt: 'desc' } });
-    return rows.map(toLink);
-  }
-
-  async revokeLink(userId: string, fileId: string, linkId: string): Promise<void> {
-    await this.access.requireOwned(userId, fileId);
-    const updated = await this.prisma.fileShare.updateMany({
-      where: { id: linkId, fileId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    if (updated.count === 0) throw new NotFoundException('Lien introuvable');
+    return rows.map((r) => ({ ...toUserRef(r.trusted), addedAt: r.createdAt.toISOString() }));
   }
 
   /**
-   * Résout un lien public : vérifie validité, expiration et quota (décompte atomique), puis renvoie une
-   * URL présignée de téléchargement (jamais d'affichage « inline » pour un lien public).
+   * Ajoute une personne de confiance pour mes fichiers : seulement quelqu'un que je connais déjà
+   * dans l'application (conversation active commune).
    */
-  async resolveLink(token: string): Promise<string> {
-    const share = await this.prisma.fileShare.findUnique({
-      where: { tokenHash: this.tokens.hashOpaque(token) },
-      include: { file: { select: fileSelect } },
-    });
-    const now = new Date();
-    if (!share || share.revokedAt || share.file.status !== 'READY')
-      throw new NotFoundException('Lien invalide');
-    if (share.expiresAt <= now) throw new GoneException('Lien expiré');
-    const counted = await this.prisma.fileShare.updateMany({
+  async trust(userId: string, trustedUserId: string, meta: RequestMeta): Promise<TrustedPerson[]> {
+    if (trustedUserId === userId) throw new BadRequestException('Vous avez déjà accès à vos fichiers');
+    const known = await this.prisma.user.findFirst({
       where: {
-        id: share.id,
-        revokedAt: null,
-        ...(share.maxDownloads !== null ? { downloadCount: { lt: share.maxDownloads } } : {}),
+        id: trustedUserId,
+        status: 'ACTIVE',
+        deletedAt: null,
+        memberships: {
+          some: {
+            leftAt: null,
+            conversation: { deletedAt: null, members: { some: { userId, leftAt: null } } },
+          },
+        },
       },
-      data: { downloadCount: { increment: 1 } },
+      select: { id: true },
     });
-    if (counted.count === 0) throw new GoneException('Nombre maximal de téléchargements atteint');
-    return (await this.presignDownload(share.file, false)).url;
+    if (!known) throw new NotFoundException('Personne introuvable parmi vos contacts');
+    const count = await this.prisma.fileTrust.count({ where: { ownerId: userId } });
+    if (count >= MAX_TRUSTED_PEOPLE) {
+      throw new ConflictException(`Au plus ${MAX_TRUSTED_PEOPLE} personnes de confiance`);
+    }
+    await this.prisma.fileTrust.upsert({
+      where: { ownerId_trustedUserId: { ownerId: userId, trustedUserId } },
+      create: { ownerId: userId, trustedUserId },
+      update: {},
+    });
+    await this.audit.log({
+      action: 'file.trust_added',
+      actorUserId: userId,
+      targetType: 'user',
+      targetId: trustedUserId,
+      ...meta,
+    });
+    return this.trusted(userId);
+  }
+
+  /** Retire la confiance : tous mes partages directs avec cette personne sont aussitôt retirés. */
+  async untrust(userId: string, trustedUserId: string, meta: RequestMeta): Promise<TrustedPerson[]> {
+    const removed = await this.prisma.fileTrust.deleteMany({ where: { ownerId: userId, trustedUserId } });
+    if (removed.count > 0) {
+      const revoked = await this.prisma.filePermission.deleteMany({
+        where: { granteeUserId: trustedUserId, file: { ownerId: userId } },
+      });
+      await this.audit.log({
+        action: 'file.trust_removed',
+        actorUserId: userId,
+        targetType: 'user',
+        targetId: trustedUserId,
+        metadata: { sharesRevoked: revoked.count },
+        ...meta,
+      });
+    }
+    return this.trusted(userId);
   }
 
   // ───────────────────────────── Maintenance ─────────────────────────────
@@ -461,22 +501,4 @@ export class FilesService implements OnModuleInit, OnModuleDestroy {
     });
     return { url, expiresAt: new Date(Date.now() + ttl * 1000).toISOString() };
   }
-}
-
-function toLink(row: {
-  id: string;
-  expiresAt: Date;
-  maxDownloads: number | null;
-  downloadCount: number;
-  revokedAt: Date | null;
-  createdAt: Date;
-}): FileLinkInfo {
-  return {
-    id: row.id,
-    expiresAt: row.expiresAt.toISOString(),
-    maxDownloads: row.maxDownloads,
-    downloadCount: row.downloadCount,
-    revoked: row.revokedAt !== null,
-    createdAt: row.createdAt.toISOString(),
-  };
 }

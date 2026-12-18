@@ -13,7 +13,7 @@ const bridge: BureauBridge = {
     checkForUpdate: () => invoke('app:update-check'),
     installUpdate: () => invoke('app:update-install'),
     setContext: (section, conversationId) => invoke('app:set-context', { section, conversationId }),
-    setBadge: (count, overlay) => invoke('app:set-badge', { count, overlay }),
+    setBadge: (count, overlay, scale) => invoke('app:set-badge', { count, overlay, scale }),
   },
   settings: {
     get: () => invoke('settings:get'),
@@ -80,6 +80,8 @@ const bridge: BureauBridge = {
   files: {
     list: (scope) => invoke('files:list', { scope }),
     pickAndUpload: () => invoke('files:pick-and-upload'),
+    uploadVoice: (data) => invoke('files:upload-voice', { data }),
+    audio: (fileId) => invoke('files:audio', { fileId }),
     cancelTransfer: (transferId) => invoke('files:cancel-transfer', { transferId }),
     download: (fileId) => invoke('files:download', { fileId }),
     reveal: (transferId) => invoke('files:reveal', { transferId }),
@@ -89,10 +91,9 @@ const bridge: BureauBridge = {
     permissions: (fileId) => invoke('files:permissions', { fileId }),
     share: (fileId, target) => invoke('files:share', { fileId, ...target }),
     unshare: (fileId, permissionId) => invoke('files:unshare', { fileId, permissionId }),
-    links: (fileId) => invoke('files:links', { fileId }),
-    createLink: (fileId, expiresInHours, maxDownloads) =>
-      invoke('files:create-link', { fileId, expiresInHours, ...(maxDownloads ? { maxDownloads } : {}) }),
-    revokeLink: (fileId, linkId) => invoke('files:revoke-link', { fileId, linkId }),
+    trusted: () => invoke('files:trusted'),
+    trust: (userId) => invoke('files:trust', { userId }),
+    untrust: (userId) => invoke('files:untrust', { userId }),
   },
   clipboard: { writeText: (text) => invoke('clipboard:write-text', { text }) },
   calls: {
@@ -103,11 +104,18 @@ const bridge: BureauBridge = {
     end: (callId) => invoke('calls:end', { callId }),
     get: (callId) => invoke('calls:get', { callId }),
     history: () => invoke('calls:history'),
+    ongoing: () => invoke('calls:ongoing'),
     setMediaState: (callId, media) => invoke('calls:media-state', { callId, media }),
     recordingStart: (callId, title) => invoke('calls:recording-start', { callId, title }),
     recordingChunk: (recordingId, data) => invoke('calls:recording-chunk', { recordingId, data }),
     recordingStop: (recordingId) => invoke('calls:recording-stop', { recordingId }),
     recordingReveal: (recordingId) => invoke('calls:recording-reveal', { recordingId }),
+  },
+  recordings: {
+    list: () => invoke('recordings:list', undefined),
+    reveal: (name) => invoke('recordings:reveal', { name }),
+    trash: (name) => invoke('recordings:trash', { name }),
+    openFolder: () => invoke('recordings:open-folder', undefined),
   },
   screen: {
     listSources: () => invoke('screen:list-sources'),

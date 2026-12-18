@@ -1,6 +1,5 @@
 import {
   completeUploadSchema,
-  createLinkSchema,
   listFilesSchema,
   renameFileSchema,
   shareFileSchema,
@@ -17,6 +16,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -45,6 +45,26 @@ export class FilesController {
     @Query(new ZodValidationPipe(listFilesSchema)) q: z.output<typeof listFilesSchema>,
   ) {
     return { files: await this.files.list(auth.userId, q.scope) };
+  }
+
+  /** Personnes de confiance pour mes fichiers (seules destinataires possibles d'un partage direct). */
+  @Get('trusted')
+  async trusted(@CurrentAuth() auth: AuthContext) {
+    return { people: await this.files.trusted(auth.userId) };
+  }
+
+  @Put('trusted/:userId')
+  async trust(@CurrentAuth() auth: AuthContext, @id('userId') userId: string, @ReqMeta() meta: RequestMeta) {
+    return { people: await this.files.trust(auth.userId, userId, meta) };
+  }
+
+  @Delete('trusted/:userId')
+  async untrust(
+    @CurrentAuth() auth: AuthContext,
+    @id('userId') userId: string,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return { people: await this.files.untrust(auth.userId, userId, meta) };
   }
 
   /** Prépare un dépôt et renvoie les URLs présignées (contenu déposé directement sur le stockage). */
@@ -125,30 +145,5 @@ export class FilesController {
     @ReqMeta() meta: RequestMeta,
   ): Promise<void> {
     await this.files.unshare(auth.userId, fileId, permissionId, meta);
-  }
-
-  @Get(':fileId/links')
-  async links(@CurrentAuth() auth: AuthContext, @id('fileId') fileId: string) {
-    return { links: await this.files.listLinks(auth.userId, fileId) };
-  }
-
-  @Post(':fileId/links')
-  createLink(
-    @CurrentAuth() auth: AuthContext,
-    @id('fileId') fileId: string,
-    @Body(new ZodValidationPipe(createLinkSchema)) body: z.output<typeof createLinkSchema>,
-    @ReqMeta() meta: RequestMeta,
-  ) {
-    return this.files.createLink(auth.userId, fileId, body, meta);
-  }
-
-  @Delete(':fileId/links/:linkId')
-  @HttpCode(204)
-  async revokeLink(
-    @CurrentAuth() auth: AuthContext,
-    @id('fileId') fileId: string,
-    @id('linkId') linkId: string,
-  ): Promise<void> {
-    await this.files.revokeLink(auth.userId, fileId, linkId);
   }
 }

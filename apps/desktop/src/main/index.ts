@@ -15,6 +15,8 @@ import {
   Menu,
   nativeImage,
   nativeTheme,
+  net,
+  protocol,
   safeStorage,
   screen,
   session,
@@ -52,6 +54,16 @@ if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
 }
 
 const IPC_CHANNEL = 'bureau:invoke';
+/*
+ * Application en arrière-plan (fenêtre cachée, réduite ou recouverte par une autre application) :
+ * Chromium ne doit ni ralentir les minuteries ni suspendre l'audio, sinon la sonnerie d'un appel
+ * entrant ne retentit pas. Sous Windows, une fenêtre recouverte est considérée « cachée ».
+ */
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 const EVENT_CHANNEL = 'bureau:event';
 const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
 const rendererFile = join(__dirname, '../renderer/index.html');
@@ -79,6 +91,7 @@ const recordings = new CallRecordings({
     (!app.isPackaged && process.env['BUREAU_RECORDINGS_DIR']) ||
     join(app.getPath('documents'), 'Mosika-Desk', 'Enregistrements'),
   reveal: (path) => shell.showItemInFolder(path),
+  trash: (path) => shell.trashItem(path),
 });
 let indicatorWindow: BrowserWindow | null = null;
 /** Arrêt d'urgence du bureau à distance : Ctrl+Alt+Fin, même quand l'application n'a pas le focus. */
@@ -278,7 +291,11 @@ function bootstrapServices() {
     updater: () => (require('electron-updater') as { autoUpdater: Updater }).autoUpdater,
     feedUrl: import.meta.env.MAIN_VITE_UPDATE_URL,
     packaged: app.isPackaged,
-    emit: (state) => sendToRenderer({ type: 'app:update', payload: state }),
+    emit: (state) => {
+      sendToRenderer({ type: 'app:update', payload: state });
+      // Téléchargée et vérifiée : prévenir l'utilisateur, qui choisit quand redémarrer.
+      if (state.status === 'ready') notifications.updateReady(state.version);
+    },
     log: (message) => console.warn(`[mises-a-jour] ${message}`),
   });
 
@@ -289,6 +306,8 @@ function bootstrapServices() {
     gateway,
     myUserId: () => auth.currentUserId,
     navigate: (target) => sendToRenderer({ type: 'app:navigate', payload: target }),
+    callAction: (callId, action) =>
+      sendToRenderer({ type: 'call:popup-action', payload: { callId, action } }),
   });
   return { auth, gateway, realtime, transfers, remoteHost, updates, avatars, notifications, settings };
 }
@@ -425,8 +444,9 @@ function registerIpc(services: ReturnType<typeof bootstrapServices>): void {
         return { shouldUseDarkColors: nativeTheme.shouldUseDarkColors };
       },
       copyText: (text) => clipboard.writeText(text),
-      setBadge: (count, overlay) => presence?.setUnread(count, overlay),
+      setBadge: (count, overlay, scale) => presence?.setUnread(count, overlay, scale),
       recordings,
+      openFolder: (path) => shell.openPath(path),
       forceRelay,
       listScreenSources: async () => {
         const sources = await desktopCapturer.getSources({
@@ -452,6 +472,19 @@ function registerIpc(services: ReturnType<typeof bootstrapServices>): void {
 
 const screenChoice = new ScreenChoice();
 let services: ReturnType<typeof bootstrapServices> | null = null;
+
+/**
+ * « mosika-rec://local/<nom>.webm » : sert UNIQUEMENT les fichiers du dossier des enregistrements
+ * (nom seul, sans chemin), avec la prise en charge des plages d'octets pour pouvoir avancer dans la vidéo.
+ */
+function registerRecordingProtocol(): void {
+  protocol.handle('mosika-rec', (request) => {
+    const url = new URL(request.url);
+    const path = url.host === 'local' ? recordings.resolve(decodeURIComponent(url.pathname.slice(1))) : null;
+    if (!path) return new Response('Introuvable', { status: 404 });
+    return net.fetch(pathToFileURL(path).toString(), { headers: request.headers });
+  });
+}
 
 function hardenSession(): void {
   // Tout est refusé, sauf caméra et micro pour la fenêtre de l'application (appels).
@@ -556,6 +589,14 @@ if (!app.requestSingleInstanceLock()) {
     contents.on('will-attach-webview', (event) => event.preventDefault());
   });
 
+  // Lecture des enregistrements dans l'application (« mosika-rec://local/<nom>.webm »).
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: 'mosika-rec',
+      privileges: { stream: true, supportFetchAPI: true, standard: true, secure: true },
+    },
+  ]);
+
   // Windows n'affiche les notifications que pour une application identifiée (même valeur qu'à l'installation).
   if (process.platform === 'win32')
     app.setAppUserModelId(app.isPackaged ? 'com.bureau-a-distance.desktop' : process.execPath);
@@ -565,6 +606,7 @@ if (!app.requestSingleInstanceLock()) {
     // Copier, coller et annuler restent disponibles au clavier dans les champs de saisie.
     Menu.setApplicationMenu(null);
     hardenSession();
+    registerRecordingProtocol();
     services = bootstrapServices();
     registerIpc(services);
     mainWindow = createMainWindow();
