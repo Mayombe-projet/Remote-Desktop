@@ -1,6 +1,6 @@
 {
   "name": "@bureau/desktop",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "description": "Application Desktop Mosika-Desk (Electron + React)",
   "author": "Mosika-Desk",

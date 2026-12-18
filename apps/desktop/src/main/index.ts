@@ -306,6 +306,7 @@ function bootstrapServices() {
     gateway,
     myUserId: () => auth.currentUserId,
     navigate: (target) => sendToRenderer({ type: 'app:navigate', payload: target }),
+    chime: (urgent) => sendToRenderer({ type: 'app:chime', payload: { urgent } }),
     callAction: (callId, action) =>
       sendToRenderer({ type: 'call:popup-action', payload: { callId, action } }),
   });

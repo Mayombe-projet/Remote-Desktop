@@ -4,7 +4,17 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="8ca837fa-739f-4752-b28a-167aeb279735" name="Changes" comment="version amélioré: 17-12-2026" />
+    <list default="true" id="8ca837fa-739f-4752-b28a-167aeb279735" name="Changes" comment="version amélioré: 18-12-2026">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/calls.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/calls.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/e2e/presence.e2e.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/e2e/presence.e2e.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/index.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/notifications/call-popup.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/notifications/call-popup.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/main/notifications/notification-center.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/main/notifications/notification-center.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/Shell.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/app/Shell.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/ringer.ts" beforeDir="false" afterPath="$PROJECT_DIR$/apps/desktop/src/renderer/src/features/calls/ringer.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/packages/shared/src/ipc/channels.ts" beforeDir="false" afterPath="$PROJECT_DIR$/packages/shared/src/ipc/channels.ts" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -36,22 +46,22 @@
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
       <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.000000001353131" />
-      <entry key="S2" value="1.0101975885069037" />
-      <entry key="S5" value="1.2421074694179444" />
-      <entry key="S10" value="1.6958531938111627" />
-      <entry key="S30" value="2.40666995898892" />
-      <entry key="S60" value="2.677301224360601" />
-      <entry key="M2" value="2.8317648027045514" />
-      <entry key="M5" value="3.1474518341672417" />
-      <entry key="M10" value="5.599454397322385" />
-      <entry key="M15" value="9.63689912867651" />
-      <entry key="M30" value="22.174389404701145" />
-      <entry key="H1" value="38.81774052254005" />
-      <entry key="H2" value="53.74913031957241" />
-      <entry key="H4" value="64.05081850418307" />
-      <entry key="D1" value="74.62675264203865" />
-      <entry key="W1" value="76.65523149978911" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0000005301190538" />
+      <entry key="S5" value="1.0052359648805196" />
+      <entry key="S10" value="1.1302520846203625" />
+      <entry key="S30" value="2.2406944584747" />
+      <entry key="S60" value="3.2191808041512884" />
+      <entry key="M2" value="3.976662472984241" />
+      <entry key="M5" value="4.748978350524533" />
+      <entry key="M10" value="7.274400039671932" />
+      <entry key="M15" value="11.284672415808936" />
+      <entry key="M30" value="23.78744876751826" />
+      <entry key="H1" value="40.48391973155835" />
+      <entry key="H2" value="55.51914528925394" />
+      <entry key="H4" value="65.91404469165151" />
+      <entry key="D1" value="76.60022760779698" />
+      <entry key="W1" value="78.65133998582338" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -73,23 +83,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.5471468506303697" />
-      <entry key="MS500" value="0.8863817004248897" />
-      <entry key="S2" value="0.98025621138087" />
-      <entry key="S5" value="1.2278299228875875" />
-      <entry key="S10" value="1.686544098650676" />
-      <entry key="S30" value="2.4024371281183874" />
-      <entry key="S60" value="2.6749698204712855" />
-      <entry key="M2" value="2.8305378192352575" />
-      <entry key="M5" value="3.1469397870680256" />
-      <entry key="M10" value="5.599161721935668" />
-      <entry key="M15" value="9.636660334707368" />
-      <entry key="M30" value="22.1741848953528" />
-      <entry key="H1" value="38.81756701496593" />
-      <entry key="H2" value="53.74900709828433" />
-      <entry key="H4" value="64.05074346467494" />
-      <entry key="D1" value="74.62673774584647" />
-      <entry key="W1" value="76.65522930498044" />
+      <entry key="MS100" value="0.7022224378689985" />
+      <entry key="MS500" value="0.9317404293047731" />
+      <entry key="S2" value="0.9824805568816192" />
+      <entry key="S5" value="0.998145872330213" />
+      <entry key="S10" value="1.126153313333499" />
+      <entry key="S30" value="2.237672618563015" />
+      <entry key="S60" value="3.216933999727669" />
+      <entry key="M2" value="3.9752532654780186" />
+      <entry key="M5" value="4.748322492579437" />
+      <entry key="M10" value="7.274023324954622" />
+      <entry key="M15" value="11.284375444132994" />
+      <entry key="M30" value="23.787214402424965" />
+      <entry key="H1" value="40.48373098573337" />
+      <entry key="H2" value="55.5190142246265" />
+      <entry key="H4" value="65.91396562580191" />
+      <entry key="D1" value="76.60021201897011" />
+      <entry key="W1" value="78.65133769141809" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -298,7 +308,31 @@
       <option name="project" value="LOCAL" />
       <updated>1797527463933</updated>
     </task>
-    <option name="localTasksCounter" value="21" />
+    <task id="LOCAL-00021" summary="version amélioré: 18-12-2026">
+      <option name="closed" value="true" />
+      <created>1797574813479</created>
+      <option name="number" value="00021" />
+      <option name="presentableId" value="LOCAL-00021" />
+      <option name="project" value="LOCAL" />
+      <updated>1797574813479</updated>
+    </task>
+    <task id="LOCAL-00022" summary="version amélioré: 18-12-2026">
+      <option name="closed" value="true" />
+      <created>1797574824963</created>
+      <option name="number" value="00022" />
+      <option name="presentableId" value="LOCAL-00022" />
+      <option name="project" value="LOCAL" />
+      <updated>1797574824964</updated>
+    </task>
+    <task id="LOCAL-00023" summary="version amélioré: 18-12-2026">
+      <option name="closed" value="true" />
+      <created>1797574869905</created>
+      <option name="number" value="00023" />
+      <option name="presentableId" value="LOCAL-00023" />
+      <option name="project" value="LOCAL" />
+      <updated>1797574869905</updated>
+    </task>
+    <option name="localTasksCounter" value="24" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -320,6 +354,7 @@
     <MESSAGE value="version amélioré: 15-12-2026" />
     <MESSAGE value="version amélioré: 16-12-2026" />
     <MESSAGE value="version amélioré: 17-12-2026" />
-    <option name="LAST_COMMIT_MESSAGE" value="version amélioré: 17-12-2026" />
+    <MESSAGE value="version amélioré: 18-12-2026" />
+    <option name="LAST_COMMIT_MESSAGE" value="version amélioré: 18-12-2026" />
   </component>
 </project>

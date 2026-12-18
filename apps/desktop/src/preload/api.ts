@@ -70,6 +70,7 @@ export interface BureauBridge {
   users: {
     getMe(): Promise<IpcResponse<'users:get-me'>>;
     search(q: string): Promise<IpcResponse<'users:search'>>;
+    onlineContacts(): Promise<IpcResponse<'users:online-contacts'>>;
     updateMe(changes: UpdateProfileInput): Promise<IpcResponse<'users:update-me'>>;
     setAvatar(upload: AvatarUpload): Promise<IpcResponse<'users:set-avatar'>>;
     removeAvatar(): Promise<IpcResponse<'users:remove-avatar'>>;

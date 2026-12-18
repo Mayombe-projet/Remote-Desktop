@@ -4,6 +4,7 @@ import {
   type PublicUser,
   type RemoteDevice,
   type RemoteSession,
+  type UserSummary,
 } from '@bureau/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigation } from '../../app/NavigationContext';
@@ -143,8 +144,32 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
         .slice(0, 3),
     [calls, user.id],
   );
-  const onlinePeople = useMemo(
-    () => (conversations ?? []).filter((c) => c.peer?.presence?.online).slice(0, 8),
+  // « En ligne » : uniquement mes contacts (conversations, groupes, listes de confiance), filtrés
+  // par le serveur ; personne d'autre de la plateforme.
+  const [onlineContacts, setOnlineContacts] = useState<UserSummary[] | null>(null);
+  const loadOnline = useCallback(() => {
+    void window.bureau.users.onlineContacts().then((r) => r.ok && setOnlineContacts(r.data));
+  }, []);
+  useEffect(loadOnline, [loadOnline]);
+  useRendererEvents((e) => {
+    if (
+      e.type === 'user:online' ||
+      e.type === 'user:offline' ||
+      e.type === 'conversation:join' ||
+      e.type === 'conversation:leave' ||
+      (e.type === 'realtime:status' && e.payload.connected)
+    )
+      loadOnline();
+  });
+  const onlinePeople = (onlineContacts ?? []).slice(0, 8);
+  /** Conversation privée avec cette personne (créée au besoin : membre d'un groupe, de confiance). */
+  const directWith = useCallback(
+    async (userId: string): Promise<string | null> => {
+      const known = (conversations ?? []).find((c) => c.type === 'DIRECT' && c.peer?.id === userId);
+      if (known) return known.id;
+      const r = await window.bureau.conversations.create({ type: 'DIRECT', userId });
+      return r.ok ? r.data.id : null;
+    },
     [conversations],
   );
   const activity = useMemo<Activity[]>(() => {
@@ -364,35 +389,41 @@ export function DashboardScreen({ user }: { user: PublicUser }) {
             <p className="muted dash__empty">Aucun de vos contacts n'est connecté.</p>
           ) : (
             <ul className="dash__people">
-              {onlinePeople.map((c) =>
-                c.peer ? (
-                  <li key={c.id} className="dash__person-item">
+              {onlinePeople.map((p) => (
+                <li key={p.id} className="dash__person-item">
+                  <button
+                    type="button"
+                    className="dash__person"
+                    onClick={() =>
+                      void directWith(p.id).then((id) => {
+                        if (id) go('conversations', id);
+                      })
+                    }
+                    title={`Écrire à ${p.fullName}`}
+                  >
+                    <span className="dash__person-avatar">
+                      <Avatar user={p} size={40} />
+                      <span className="dot dot--on" aria-hidden="true" />
+                    </span>
+                    <span>{p.fullName.split(' ')[0]}</span>
+                  </button>
+                  {!active && (
                     <button
                       type="button"
-                      className="dash__person"
-                      onClick={() => go('conversations', c.id)}
-                      title={`Écrire à ${c.peer.fullName}`}
+                      className="dash__person-call"
+                      aria-label={`Appeler ${p.fullName}`}
+                      title={`Appeler ${p.fullName}`}
+                      onClick={() =>
+                        void directWith(p.id).then((id) => {
+                          if (id) void startCall(id, 'AUDIO');
+                        })
+                      }
                     >
-                      <span className="dash__person-avatar">
-                        <Avatar user={c.peer} size={40} />
-                        <span className="dot dot--on" aria-hidden="true" />
-                      </span>
-                      <span>{c.peer.fullName.split(' ')[0]}</span>
+                      <Icon name="phone" size={13} />
                     </button>
-                    {!active && (
-                      <button
-                        type="button"
-                        className="dash__person-call"
-                        aria-label={`Appeler ${c.peer.fullName}`}
-                        title={`Appeler ${c.peer.fullName}`}
-                        onClick={() => void startCall(c.id, 'AUDIO')}
-                      >
-                        <Icon name="phone" size={13} />
-                      </button>
-                    )}
-                  </li>
-                ) : null,
-              )}
+                  )}
+                </li>
+              ))}
             </ul>
           )}
         </section>

@@ -3,6 +3,7 @@ import type { Call } from '@bureau/shared';
 
 export type CallPopupAction = 'accept' | 'accept-audio' | 'reject';
 
+export const CALL_POPUP_HEIGHT = 150;
 const WIDTH = 380;
 const MARGIN = 16;
 
@@ -107,7 +108,7 @@ export class CallPopup {
 
   show(call: Call): void {
     this.close();
-    const height = 150;
+    const height = CALL_POPUP_HEIGHT;
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const win = new BrowserWindow({
       width: WIDTH,

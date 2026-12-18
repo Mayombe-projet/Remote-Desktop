@@ -144,6 +144,74 @@ describe('Consultation et recherche d’utilisateurs', () => {
   });
 });
 
+describe('Accueil : contacts en ligne', () => {
+  const online = async (u: { accessToken: string }) =>
+    (await http().get('/api/v1/users/contacts/online').set(bearer(u.accessToken)).expect(200)).body.users.map(
+      (x: { username: string }) => x.username,
+    ) as string[];
+
+  it('seulement conversations, groupes et listes de confiance ; jamais un inconnu', async () => {
+    const me = await registerAndLogin(t, 'moi');
+    const direct = await registerAndLogin(t, 'direct');
+    const member = await registerAndLogin(t, 'membre');
+    const trusted = await registerAndLogin(t, 'confiance');
+    const truster = await registerAndLogin(t, 'meconfie');
+    const stranger = await registerAndLogin(t, 'inconnu');
+    for (const u of [direct, member, trusted, truster, stranger]) await socketFor(u.accessToken);
+
+    await http()
+      .post('/api/v1/conversations')
+      .set(bearer(me.accessToken))
+      .send({ type: 'DIRECT', userId: direct.userId })
+      .expect(201);
+    await http()
+      .post('/api/v1/conversations')
+      .set(bearer(member.accessToken))
+      .send({ type: 'GROUP', title: 'Projet', memberIds: [me.userId] })
+      .expect(201);
+    // Personnes de confiance (il faut un contact pour les ajouter), puis on quitte la conversation :
+    // la relation de confiance suffit à voir la présence.
+    for (const [owner, other, path] of [
+      [me, trusted, 'remote-sessions/trusted'],
+      [truster, me, 'files/trusted'],
+    ] as const) {
+      const c = await http()
+        .post('/api/v1/conversations')
+        .set(bearer(owner.accessToken))
+        .send({ type: 'GROUP', title: 'Tmp', memberIds: [other.userId] })
+        .expect(201);
+      await http().put(`/api/v1/${path}/${other.userId}`).set(bearer(owner.accessToken)).expect(200);
+      await http()
+        .delete(`/api/v1/conversations/${c.body.conversation.id}/members/${other.userId}`)
+        .set(bearer(owner.accessToken))
+        .expect((r) => expect(r.status).toBeLessThan(300));
+    }
+
+    const names = await online(me);
+    expect(names.sort()).toEqual(['confiance', 'direct', 'meconfie', 'membre']);
+    expect(names).not.toContain('inconnu');
+    // Un inconnu ne voit pas non plus ma présence, même en me ciblant directement.
+    await socketFor(me.accessToken);
+    const view = await http().get(`/api/v1/users/${me.userId}`).set(bearer(stranger.accessToken));
+    expect(view.body.user?.presence ?? null).toBeNull();
+    expect(await online(stranger)).toEqual([]);
+  });
+
+  it('mode invisible : absent de la liste', async () => {
+    const me = await registerAndLogin(t, 'moi');
+    const bob = await registerAndLogin(t, 'bob');
+    await linkUsers(t, me.userId, bob.userId);
+    await socketFor(bob.accessToken);
+    expect(await online(me)).toEqual(['bob']);
+    await http()
+      .patch('/api/v1/users/me')
+      .set(bearer(bob.accessToken))
+      .send({ presenceStatus: 'INVISIBLE' })
+      .expect(200);
+    expect(await online(me)).toEqual([]);
+  });
+});
+
 describe('Appareils', () => {
   it('liste les appareils avec l’appareil courant et l’état en ligne', async () => {
     const pc = await registerAndLogin(t, 'alice');

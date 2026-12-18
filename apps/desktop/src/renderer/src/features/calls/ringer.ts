@@ -101,3 +101,39 @@ export function watchLevel(stream: MediaStream, onLevel: (level: number) => void
     void ctx.close().catch(() => undefined);
   };
 }
+
+/** Son bref d'une notification (message, fichier…) ; plus marqué pour une demande urgente. */
+export function playChime(urgent = false): void {
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContext();
+  } catch {
+    return;
+  }
+  void ctx.resume().catch(() => undefined);
+  const notes: [number, number][] = urgent
+    ? [
+        [784, 0],
+        [988, 0.14],
+        [784, 0.32],
+        [988, 0.46],
+      ]
+    : [
+        [880, 0],
+        [1175, 0.12],
+      ];
+  const t0 = ctx.currentTime + 0.02;
+  for (const [freq, at] of notes) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, t0 + at);
+    gain.gain.linearRampToValueAtTime(0.09, t0 + at + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.22);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0 + at);
+    osc.stop(t0 + at + 0.25);
+  }
+  setTimeout(() => void ctx.close().catch(() => undefined), 1_500);
+}

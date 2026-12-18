@@ -56,11 +56,18 @@ test('Pastille des non-lus sur l’icône ; fermer la fenêtre la range sans qui
     .toEqual({ empty: false, size: 16, label: '1 message non lu' });
 
   // Fermer la fenêtre : elle est rangée dans la zone de notification, l'application continue.
-  await A.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  // (Les cartes de notification sont des fenêtres à part : on vise la fenêtre principale.)
+  await A.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => !w.webContents.getURL().startsWith('data:'))
+      ?.close(),
+  );
   await expect
     .poll(() =>
       A.app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows().map((w) => ({ visible: w.isVisible(), destroyed: w.isDestroyed() })),
+        BrowserWindow.getAllWindows()
+          .filter((w) => !w.webContents.getURL().startsWith('data:'))
+          .map((w) => ({ visible: w.isVisible(), destroyed: w.isDestroyed() })),
       ),
     )
     .toEqual([{ visible: false, destroyed: false }]);

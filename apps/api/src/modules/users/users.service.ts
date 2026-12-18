@@ -197,6 +197,21 @@ export class UsersService {
    * Recherche par préfixe de nom d'utilisateur ou fragment de nom complet. L'adresse e-mail n'est
    * jamais un critère de recherche (pas de découverte des adresses).
    */
+  /**
+   * Accueil, « En ligne » : uniquement mes contacts (conversations, groupes, listes de confiance)
+   * connectés en ce moment ; jamais les autres utilisateurs de la plateforme.
+   */
+  async onlineContacts(viewerId: string): Promise<UserSummary[]> {
+    const ids = await this.presence.onlineAmong(await this.presence.related(viewerId));
+    if (ids.length === 0) return [];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: ids }, ...visibleUser },
+      select: summarySelect,
+    });
+    const list = await Promise.all(users.map((u) => this.toSummary(viewerId, u)));
+    return list.sort((a, b) => a.fullName.localeCompare(b.fullName, 'fr'));
+  }
+
   async search(viewerId: string, q: string): Promise<UserSummary[]> {
     const users = await this.prisma.user.findMany({
       where: {

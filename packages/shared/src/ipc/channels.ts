@@ -259,6 +259,11 @@ export const ipcContract = {
     request: updateProfileSchema,
     response: result(myProfileSchema),
   },
+  /** Accueil : mes contacts (conversations, groupes, listes de confiance) connectés. */
+  'users:online-contacts': {
+    request: z.undefined(),
+    response: result(z.array(userSummarySchema)),
+  },
   'users:search': {
     request: userSearchSchema,
     response: result(z.array(userSummarySchema)),
@@ -594,6 +599,8 @@ export const rendererEventContract = {
   'conversation:updated': conversationEventSchema,
   'file:transfer': fileTransferEventSchema,
   'call:incoming': callEventSchema,
+  /** Son d'une carte de notification (joué par l'interface, même application en arrière-plan). */
+  'app:chime': z.object({ urgent: z.boolean() }),
   /** Bouton de la carte d'appel flottante (hors de la fenêtre) : décrocher ou refuser. */
   'call:popup-action': z.object({ callId: uuid, action: z.enum(['accept', 'accept-audio', 'reject']) }),
   'call:accepted': callEventSchema,

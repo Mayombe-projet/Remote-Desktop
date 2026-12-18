@@ -488,3 +488,110 @@ test('Appel reçu application réduite ou rangée : carte d’appel flottante, d
   await A.page.getByRole('button', { name: 'Raccrocher' }).click();
   await popupGone();
 });
+
+test('Notifications application en arrière-plan : cartes Mosika-Desk, un clic ouvre la conversation', async () => {
+  const [alice, bob] = await pair('ntf');
+  const A = await launchAs(alice);
+  const B = await launchAs(bob);
+  const toasts = () => B.app.windows().filter((p) => p.url().startsWith('data:text/html'));
+  const main = () =>
+    B.app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => !x.webContents.getURL().startsWith('data:'));
+      return w ? { visible: w.isVisible(), minimized: w.isMinimized() } : null;
+    });
+  const send = async (text: string) => {
+    await A.page.getByTestId('conversation-item').filter({ hasText: bob.fullName }).click();
+    await A.page.getByPlaceholder(/Écrire un message/).fill(text);
+    await A.page.keyboard.press('Enter');
+  };
+
+  // Réduite : la carte arrive, au-dessus de tout, et un son est joué.
+  await B.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.minimize());
+  await send('Coucou, tu es là ?');
+  await expect.poll(() => toasts().length, { timeout: 10_000 }).toBe(1);
+  const card = toasts()[0];
+  if (!card) throw new Error('carte absente');
+  await expect(card.locator('body')).toContainText(alice.fullName);
+  await expect(card.locator('body')).toContainText('Coucou, tu es là ?');
+  await card.screenshot({
+    path: 'C:/Users/Administrateur/AppData/Local/Temp/claude/s/571928795080/scratchpad/toast.png',
+  });
+
+  // Rangée dans la zone de notification : la suivante arrive aussi (même clé : elle remplace).
+  await B.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.hide());
+  await send('Deuxième message');
+  await expect
+    .poll(() =>
+      toasts()
+        .map((p) => p.url())
+        .join(),
+    )
+    .toContain('Deuxi');
+  expect(toasts()).toHaveLength(1);
+  await expect(toasts()[0]!.locator('body')).toContainText('(2 nouveaux messages)'); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+
+  // Clic : l'application s'ouvre sur la conversation, la carte disparaît.
+  await toasts()[0]!.locator('a.open').click(); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+  await expect.poll(() => toasts().length).toBe(0);
+  await expect.poll(main).toEqual({ visible: true, minimized: false });
+  await expect(B.page.getByText('Deuxième message')).toBeVisible();
+});
+
+test('Accueil « En ligne » : contacts et membres de mes groupes seulement, jamais un inconnu', async () => {
+  const [alice, bob] = await pair('onl');
+  const s = Date.now().toString(36);
+  const carol = { username: `c_onl_${s}`, fullName: `Carol onl ${s}` };
+  const dan = { username: `d_onl_${s}`, fullName: `Dan onl ${s}` };
+  const ids: Record<string, string> = {};
+  for (const u of [carol, dan]) {
+    const r = await api<{ user: { id: string } }>('POST', '/auth/register', {
+      email: `${u.username}@example.com`,
+      username: u.username,
+      fullName: u.fullName,
+      password: PASSWORD,
+    });
+    ids[u.username] = r.user.id;
+  }
+  // Carol crée un groupe avec Bob (ils n'ont aucune conversation privée) ; Dan ne connaît personne.
+  const carolLogin = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: carol.username,
+    password: PASSWORD,
+    device: {
+      installationId: crypto.randomUUID(),
+      name: 'setup',
+      platform: 'win32',
+      osVersion: '10',
+      appVersion: '0.1.0',
+    },
+  });
+  const bobId = (
+    await api<{ users: { id: string }[] }>(
+      'GET',
+      `/users?q=${bob.username}`,
+      undefined,
+      carolLogin.accessToken,
+    )
+  ).users[0]?.id;
+  await api(
+    'POST',
+    '/conversations',
+    { type: 'GROUP', title: `Projet ${s}`, memberIds: [bobId] },
+    carolLogin.accessToken,
+  );
+
+  await launchAs(alice);
+  await launchAs(carol);
+  await launchAs(dan);
+  const B = await launchAs(bob);
+  await B.page.getByRole('button', { name: 'Accueil' }).click();
+  const people = B.page.locator('.dash__people');
+  await expect(people).toContainText('Alice');
+  await expect(people).toContainText('Carol');
+  await expect(people).not.toContainText('Dan');
+  await B.page.locator('.dash__panel').filter({ has: people }).screenshot({
+    path: 'C:/Users/Administrateur/AppData/Local/Temp/claude/s/571928795080/scratchpad/online.png',
+  });
+  // Clic sur Carol (membre du groupe, pas de conversation privée) : une conversation privée s'ouvre.
+  await people.getByTitle(`Écrire à ${carol.fullName}`).click();
+  await expect(B.page.getByRole('heading', { name: carol.fullName })).toBeVisible();
+});

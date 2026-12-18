@@ -242,6 +242,14 @@ export function createIpcHandlers({
       return { ok: true, data: null };
     },
 
+    'users:online-contacts': async () => {
+      const r = await gateway.request(
+        'GET',
+        '/users/contacts/online',
+        z.object({ users: z.array(userSummarySchema) }),
+      );
+      return r.ok ? { ok: true, data: r.data.users } : r;
+    },
     'users:search': async ({ q }) => {
       const r = await gateway.request(
         'GET',

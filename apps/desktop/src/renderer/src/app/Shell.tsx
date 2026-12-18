@@ -8,6 +8,7 @@ import { VerificationBanner } from '../features/auth/VerificationBanner';
 import { CallsProvider, useCalls } from '../features/calls/CallContext';
 import { CallsScreen } from '../features/calls/CallsScreen';
 import { CallView } from '../features/calls/CallView';
+import { playChime } from '../features/calls/ringer';
 import { IncomingCallDialog } from '../features/calls/IncomingCallDialog';
 import { ConversationsScreen } from '../features/chat/ConversationsScreen';
 import { DevicesScreen } from '../features/devices/DevicesScreen';
@@ -32,9 +33,18 @@ export function Shell({ user }: { user: PublicUser }) {
       <CallNotice />
       <RecordingSaved />
       <UpdateReady />
+      <Chime />
       <RemoteHostAgent />
     </CallsProvider>
   );
+}
+
+/** Son des cartes de notification (l'interface reste active en arrière-plan). */
+function Chime() {
+  useRendererEvents((e) => {
+    if (e.type === 'app:chime') playChime(e.payload.urgent);
+  });
+  return null;
 }
 
 /**

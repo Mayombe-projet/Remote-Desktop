@@ -66,6 +66,11 @@ export class UsersController {
     return { users: await this.users.search(auth.userId, query.q) };
   }
 
+  @Get('contacts/online')
+  async onlineContacts(@CurrentAuth() auth: AuthContext) {
+    return { users: await this.users.onlineContacts(auth.userId) };
+  }
+
   @Get(':userId')
   async getById(@CurrentAuth() auth: AuthContext, @Param('userId', new ParseUUIDPipe()) userId: string) {
     return { user: await this.users.getById(auth.userId, userId) };

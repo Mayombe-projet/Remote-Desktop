@@ -1,10 +1,11 @@
-import { type BrowserWindow, Notification } from 'electron';
+import type { BrowserWindow } from 'electron';
 import { type AppSection, type Call, conversationDetailSchema, type RendererEvent } from '@bureau/shared';
 import { z } from 'zod';
 import type { ApiGateway } from '../auth/api-gateway';
 import type { AppSettingsStore } from '../settings/app-settings';
-import { CallPopup, type CallPopupAction } from './call-popup';
+import { CALL_POPUP_HEIGHT, CallPopup, type CallPopupAction } from './call-popup';
 import { type NotificationRequest, Notifier } from './notifier';
+import { ToastStack } from './toast-stack';
 
 interface Deps {
   window(): BrowserWindow | null;
@@ -15,13 +16,20 @@ interface Deps {
   navigate(target: NotificationRequest['target']): void;
   /** Bouton de la carte d'appel flottante, transmis à l'interface (décrocher, refuser). */
   callAction(callId: string, action: CallPopupAction): void;
+  /** Son de notification, joué par l'interface. */
+  chime(urgent: boolean): void;
 }
 
 const detail = z.object({ conversation: conversationDetailSchema });
 
 /** Notifications natives du système (centre de notifications Windows, macOS, Linux). */
 export class NotificationCenter {
-  private readonly shown = new Map<string, Notification>();
+  private readonly targets = new Map<string, NotificationRequest['target']>();
+  private readonly toasts = new ToastStack({
+    onOpen: (t) => this.open(t.key),
+    // Carte d'appel affichée : les autres cartes s'empilent au-dessus.
+    reserved: () => (this.popup.shownCallId ? CALL_POPUP_HEIGHT + 8 : 0),
+  });
   private readonly titles = new Map<string, { title: string; group: boolean }>();
   private current: { section: AppSection; conversationId: string | null } = {
     section: 'dashboard',
@@ -59,22 +67,16 @@ export class NotificationCenter {
    * où le bandeau « Redémarrer » attend l'accord de l'utilisateur : rien ne redémarre tout seul.
    */
   updateReady(version: string): void {
-    if (this.announcedUpdate === version || !Notification.isSupported()) return;
+    if (this.announcedUpdate === version) return;
     this.announcedUpdate = version;
-    const n = new Notification({
+    this.show({
+      key: 'update',
       title: 'Mise à jour prête',
-      body: `Mosika-Desk ${version} est téléchargée. Redémarrez l’application pour l’installer.`,
+      body: `Mosika-Desk ${version} est téléchargée. Ouvrez l’application pour redémarrer.`,
       silent: !this.deps.settings.get().notifications.sound,
+      urgent: true,
+      target: { section: 'dashboard', conversationId: null },
     });
-    n.on('click', () => {
-      const win = this.deps.window();
-      if (!win) return;
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
-    });
-    n.show();
-    this.shown.set('update', n);
   }
 
   private ringingCall: Call | null = null;
@@ -85,11 +87,13 @@ export class NotificationCenter {
     const win = this.deps.window();
     if (win && win.isVisible() && !win.isMinimized() && win.isFocused()) return;
     this.popup.show(call);
+    this.toasts.layout();
   }
 
   private ringEnd(callId: string): void {
     if (this.ringingCall?.id === callId) this.ringingCall = null;
     this.popup.close(callId);
+    this.toasts.layout();
   }
 
   /** Décrocher depuis la carte flottante : l'application revient au premier plan pour l'appel. */
@@ -118,7 +122,10 @@ export class NotificationCenter {
     win.on('blur', () => {
       if (this.ringingCall && this.popup.shownCallId === null) this.popup.show(this.ringingCall);
     });
-    win.on('closed', () => this.popup.close());
+    win.on('closed', () => {
+      this.popup.close();
+      this.toasts.closeAll();
+    });
   }
 
   setContext(section: AppSection, conversationId: string | null): void {
@@ -145,37 +152,33 @@ export class NotificationCenter {
   }
 
   private show(n: NotificationRequest): void {
-    if (!Notification.isSupported()) return;
-    this.close(n.key);
-    const notification = new Notification({
+    this.toasts.show({
+      key: n.key,
       title: n.title,
       body: n.body,
-      silent: n.silent,
-      urgency: n.urgent ? 'critical' : 'normal',
-      timeoutType: n.urgent ? 'never' : 'default',
+      sticky: n.urgent,
+      section: n.target.section,
     });
-    notification.on('click', () => {
-      const win = this.deps.window();
-      if (win) {
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-      }
-      this.deps.navigate(n.target);
-      this.shown.delete(n.key);
-    });
-    notification.on('close', () => {
-      if (this.shown.get(n.key) === notification) this.shown.delete(n.key);
-    });
-    this.shown.set(n.key, notification);
-    notification.show();
+    this.targets.set(n.key, n.target);
+    if (!n.silent) this.deps.chime(n.urgent);
   }
 
   private close(key: string): void {
-    const n = this.shown.get(key);
-    if (!n) return;
-    this.shown.delete(key);
-    n.close();
+    this.toasts.close(key);
+    this.targets.delete(key);
+  }
+
+  /** Clic sur une carte : l'application revient au premier plan, sur la rubrique concernée. */
+  private open(key: string): void {
+    const win = this.deps.window();
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+    const target = this.targets.get(key);
+    this.targets.delete(key);
+    if (target) this.deps.navigate(target);
   }
 
   private async conversation(id: string) {

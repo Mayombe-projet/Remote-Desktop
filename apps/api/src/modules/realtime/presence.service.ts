@@ -90,7 +90,7 @@ export class PresenceService {
 
   /** Présence de `targetId` telle que `viewerId` est autorisé à la voir (null sinon). */
   async viewFor(viewerId: string, targetId: string): Promise<PresenceView> {
-    if (viewerId !== targetId && !(await this.shareConversation(viewerId, targetId))) return null;
+    if (viewerId !== targetId && !(await this.isRelated(viewerId, targetId))) return null;
     const [status, lastSeen] = await Promise.all([this.statusOf(targetId), this.lastSeenAt(targetId)]);
     const online = status !== 'INVISIBLE' && this.registry.isUserOnline(targetId);
     return {
@@ -113,18 +113,61 @@ export class PresenceService {
     });
   }
 
-  /** Utilisateurs partageant au moins une conversation active avec `userId`. */
-  private async watchers(userId: string): Promise<string[]> {
-    const rows = await this.prisma.conversationMember.findMany({
-      where: {
-        leftAt: null,
-        userId: { not: userId },
-        conversation: { deletedAt: null, members: { some: { userId, leftAt: null } } },
-      },
+  /**
+   * Personnes autorisées à voir la présence de `userId` (et dont il voit la présence) : celles avec
+   * qui il partage une conversation active (privée ou groupe), et celles d'une liste de confiance
+   * (bureau à distance ou fichiers), dans un sens comme dans l'autre. Personne d'autre.
+   */
+  async related(userId: string): Promise<string[]> {
+    const [members, remote, files] = await Promise.all([
+      this.prisma.conversationMember.findMany({
+        where: {
+          leftAt: null,
+          userId: { not: userId },
+          conversation: { deletedAt: null, members: { some: { userId, leftAt: null } } },
+        },
+        select: { userId: true },
+        distinct: ['userId'],
+      }),
+      this.prisma.remoteTrust.findMany({
+        where: { OR: [{ ownerId: userId }, { trustedUserId: userId }] },
+        select: { ownerId: true, trustedUserId: true },
+      }),
+      this.prisma.fileTrust.findMany({
+        where: { OR: [{ ownerId: userId }, { trustedUserId: userId }] },
+        select: { ownerId: true, trustedUserId: true },
+      }),
+    ]);
+    const ids = new Set(members.map((m) => m.userId));
+    for (const t of [...remote, ...files]) ids.add(t.ownerId === userId ? t.trustedUserId : t.ownerId);
+    ids.delete(userId);
+    return [...ids];
+  }
+
+  /** Mes contacts connectés en ce moment (mode « invisible » respecté). */
+  async onlineAmong(ids: string[]): Promise<string[]> {
+    const online = ids.filter((id) => this.registry.isUserOnline(id));
+    if (online.length === 0) return [];
+    const hidden = await this.prisma.userProfile.findMany({
+      where: { userId: { in: online }, presenceStatus: 'INVISIBLE' },
       select: { userId: true },
-      distinct: ['userId'],
     });
-    return rows.map((r) => r.userId);
+    const skip = new Set(hidden.map((h) => h.userId));
+    return online.filter((id) => !skip.has(id));
+  }
+
+  private async watchers(userId: string): Promise<string[]> {
+    return this.related(userId);
+  }
+
+  private async isRelated(a: string, b: string): Promise<boolean> {
+    if (await this.shareConversation(a, b)) return true;
+    const pair = { OR: [{ ownerId: a, trustedUserId: b }, { ownerId: b, trustedUserId: a }] };
+    const [remote, files] = await Promise.all([
+      this.prisma.remoteTrust.findFirst({ where: pair, select: { ownerId: true } }),
+      this.prisma.fileTrust.findFirst({ where: pair, select: { ownerId: true } }),
+    ]);
+    return remote !== null || files !== null;
   }
 
   private async shareConversation(a: string, b: string): Promise<boolean> {
