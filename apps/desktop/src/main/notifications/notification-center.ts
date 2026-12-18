@@ -1,8 +1,9 @@
 import { type BrowserWindow, Notification } from 'electron';
-import { type AppSection, conversationDetailSchema, type RendererEvent } from '@bureau/shared';
+import { type AppSection, type Call, conversationDetailSchema, type RendererEvent } from '@bureau/shared';
 import { z } from 'zod';
 import type { ApiGateway } from '../auth/api-gateway';
 import type { AppSettingsStore } from '../settings/app-settings';
+import { CallPopup, type CallPopupAction } from './call-popup';
 import { type NotificationRequest, Notifier } from './notifier';
 
 interface Deps {
@@ -12,6 +13,8 @@ interface Deps {
   myUserId(): string | null;
   /** Ouvre la section visée dans l'application (clic sur une notification). */
   navigate(target: NotificationRequest['target']): void;
+  /** Bouton de la carte d'appel flottante, transmis à l'interface (décrocher, refuser). */
+  callAction(callId: string, action: CallPopupAction): void;
 }
 
 const detail = z.object({ conversation: conversationDetailSchema });
@@ -25,6 +28,7 @@ export class NotificationCenter {
     conversationId: null,
   };
   private readonly notifier: Notifier;
+  private readonly popup = new CallPopup((id, action) => this.popupAction(id, action));
 
   constructor(private readonly deps: Deps) {
     this.notifier = new Notifier({
@@ -34,6 +38,8 @@ export class NotificationCenter {
         const win = this.deps.window();
         if (win && !win.isFocused()) win.flashFrame(true);
       },
+      ring: (call) => this.ring(call),
+      ringEnd: (callId) => this.ringEnd(callId),
       isFocused: () => this.deps.window()?.isFocused() ?? false,
       isVisible: () => {
         const win = this.deps.window();
@@ -46,12 +52,73 @@ export class NotificationCenter {
     });
   }
 
+  private announcedUpdate: string | null = null;
+
+  /**
+   * Mise à jour prête : notification système (une fois par version). Un clic ouvre l'application,
+   * où le bandeau « Redémarrer » attend l'accord de l'utilisateur : rien ne redémarre tout seul.
+   */
+  updateReady(version: string): void {
+    if (this.announcedUpdate === version || !Notification.isSupported()) return;
+    this.announcedUpdate = version;
+    const n = new Notification({
+      title: 'Mise à jour prête',
+      body: `Mosika-Desk ${version} est téléchargée. Redémarrez l’application pour l’installer.`,
+      silent: !this.deps.settings.get().notifications.sound,
+    });
+    n.on('click', () => {
+      const win = this.deps.window();
+      if (!win) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    });
+    n.show();
+    this.shown.set('update', n);
+  }
+
+  private ringingCall: Call | null = null;
+
+  /** Appel entrant : carte flottante, sauf si la fenêtre est déjà sous les yeux (carte intégrée). */
+  private ring(call: Call): void {
+    this.ringingCall = call;
+    const win = this.deps.window();
+    if (win && win.isVisible() && !win.isMinimized() && win.isFocused()) return;
+    this.popup.show(call);
+  }
+
+  private ringEnd(callId: string): void {
+    if (this.ringingCall?.id === callId) this.ringingCall = null;
+    this.popup.close(callId);
+  }
+
+  /** Décrocher depuis la carte flottante : l'application revient au premier plan pour l'appel. */
+  private popupAction(callId: string, action: CallPopupAction): void {
+    if (this.ringingCall?.id === callId) this.ringingCall = null;
+    if (action !== 'reject') {
+      const win = this.deps.window();
+      if (win) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      }
+    }
+    this.deps.callAction(callId, action);
+  }
+
   /** À rattacher à la fenêtre principale : le retour au premier plan efface ce qui est déjà vu. */
   attach(win: BrowserWindow): void {
     win.on('focus', () => {
       win.flashFrame(false);
+      // Fenêtre au premier plan : la carte d'appel intégrée prend le relais de la carte flottante.
+      if (this.ringingCall) this.popup.close(this.ringingCall.id);
       this.notifier.onFocus();
     });
+    // Repartie vers une autre application pendant que ça sonne : la carte flottante revient.
+    win.on('blur', () => {
+      if (this.ringingCall && this.popup.shownCallId === null) this.popup.show(this.ringingCall);
+    });
+    win.on('closed', () => this.popup.close());
   }
 
   setContext(section: AppSection, conversationId: string | null): void {
